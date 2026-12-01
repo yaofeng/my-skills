@@ -27,13 +27,13 @@ description: 下载、翻译、分析 arXiv 论文，构建本地论文资料库
 ```
 
 ### 名称规范
-- **子目录**: `2606.02800-Cosmos3`（arXiv编号-技术简称，技术简称如 Cosmos3、TrAISformer）；三层目录同名，paper_id 不带任何语言/双语后缀。
+- **子目录**: `2606.02800-ExampleName`（arXiv编号-技术简称）；三层目录同名，paper_id 不带任何语言/双语后缀。
 - **索引中的摘要字段**：题目、arXiv 编号、目录、作者、机构、发表时间、关键字、核心贡献、摘要、代码仓库、创建日期
-- **英文源码目录**: `source/english/2606.02800-Cosmos3/`
-- **中文源码目录**: `source/chinese/2606.02800-Cosmos3/`
-- **双语工程目录**: `source/bilingual/2606.02800-Cosmos3/`
-- **Markdown 文件**: `translation/2606.02800-Cosmos3.md`
-- **PDF 文件**: `translation/2606.02800-Cosmos3.pdf`（中文）与 `translation/2606.02800-Cosmos3-bilingual.pdf`（双语），与 Markdown 文件同名同目录
+- **英文源码目录**: `source/english/2606.02800-ExampleName/`
+- **中文源码目录**: `source/chinese/2606.02800-ExampleName/`
+- **双语工程目录**: `source/bilingual/2606.02800-ExampleName/`
+- **Markdown 文件**: `translation/2606.02800-ExampleName.md`
+- **PDF 文件**: `translation/2606.02800-ExampleName.pdf`（中文）与 `translation/2606.02800-ExampleName-bilingual.pdf`（双语），与 Markdown 文件同名同目录
 
 ---
 
@@ -175,18 +175,18 @@ python3 scripts/merge_bilingual_artifacts.py \
    - 正文段落：英文段 + `\begin{zh}` 中文段 `\end{zh}`；`\paragraph` 小标题用挂起式（英文标题 run-in 接英文正文，中文标题挂起插入下一个中文正文块开头）；
    - 显示公式环境（equation/align/gather/multline 等）：只保留英文段，中文段删除以避免重复；
    - 图片：只出现一次，双语图注合并进单个 `\caption`；`wrapfigure`/`wraptable` 先改写为 `figure[t]`/`table[t]`（双语 caption 会让环绕浮体高度翻倍导致裁切）；
-   - `tcolorbox` 类盒子（artifactbox/artifacttextbox/diagnosisbox）标题在 `\begin` 行合并为 `EN | CN`（两行标题会溢出标题条）；`\resizebox{\linewidth}{!}` 改为 `\fitline`（只缩不放）；
+   - `tcolorbox` 类带标题盒子（`*box` 命名惯例的任意自定义盒子环境）标题在 `\begin` 行合并为 `EN | CN`（两行标题会溢出标题条）；`\resizebox{\linewidth}{!}` 改为 `\fitline`（只缩不放）；
    - abstract：英文摘要 + 中文摘要合并进同一环境；
    - zh 环境内剥离 `\label{...}`（英文侧已定义，避免 `Label ... multiply defined`）。
 3. 合并后配套：复制 `.bbl`、图片目录、bib/sty 到双语工程；注入 xeCJK 字体与 `\zhstyle` 样式（见下"默认字体与样式规范"）。同时产出旁证清单 `source/bilingual/<ID>/bilingual-map.json`（`scripts/sitegen/bilingual_audit.py` 的 `write_manifest`：zh 载体单元的 CJK-only key 记录，可 diff、可一致性校验，`tests/test_merge_bilingual.py` 钉住清单与产物一致、重跑字节级幂等）。
 
-变体脚本 `scripts/merge_bilingual_showlab.py`：面向 showlab 类模板的适配版，参数相同。
+变体脚本 `scripts/merge_bilingual_showlab.py`：面向 showlab 类单栏模板的适配版；论文私有字符串（模型宏取值、机构行、作者注）通过 `--model-name` / `--cn-affiliation` / `--cn-authornote` 参数传入，不得写进脚本。
 
-技能目录还保留早期实现 `<skill_dir>/scripts/merge_bilingual.py` 与 `merge_bilingual_ext.py`（`merge_bilingual.py` 处理章节、段落、abstract 两种形式、figure/figure*、itemize、lstlisting/codeblock 与纯控制段，**不含 `\input` 展开与 table/equation 环境**；`merge_bilingual_ext.py` 增加递归展开 `\input`/`\include`、table*/equation 族、`\paragraph` 挂起式）。多文件工程或含 table/equation 的论文优先用仓库 `merge_bilingual_artifacts.py`（任意环境皆成块，无白名单遗漏）。
+早期实现 `merge_bilingual.py` / `merge_bilingual_ext.py` 已废弃删除；多文件工程或含 table/equation 的论文一律用仓库 `merge_bilingual_artifacts.py`（任意环境皆成块，无白名单遗漏）。
 
-**`\paragraph` 的两种原文结构与对应方案（重要，2026-08-29 修订）**：① 原文标题与正文**同行**（run-in，如 `\paragraph{Data Format.}All pretraining data...`）→ 挂起方案，保持 "EN 标题+EN 正文" 同行，中文标题与中文正文同行对照，不插中文到 EN 标题与 EN 正文之间；② 原文标题**独立一行**（`\paragraph{Annotation pipeline.}` 换行后接正文，**无论换行后有无空行**）→ 同样使用挂起方案（LaTeX 默认 `\paragraph` 为 run-in，标题换行接正文仍会同行渲染）。**禁止**输出 `\paragraph{EN\newline CN}` 合并式：默认 run-in 渲染下该形态会把中文标题粘到英文正文之前，呈现 "EN 标题\nCN标题 EN正文" 的错误版式（2026-08-29 OceanPile 实测）。**合并后审计（必做）**：`grep -c 'paragraph{.*\\newline' <双语>/main.tex` 必须为 0；若历史工程存在残留合并式，转换方法：`\paragraph{EN.\newline \texorpdfstring{\zhstyle}{}CN。}` + 空行 + EN 正文 + `\begin{zh}` CN 正文 `\end{zh}` 改写为 `\paragraph{EN.} EN正文` / `\begin{zh}` `\paragraph{CN。} CN正文` `\end{zh}`，改后重编译。
+**`\paragraph` 的两种原文结构与对应方案（重要）**：① 原文标题与正文**同行**（run-in，如 `\paragraph{Data Format.}We describe the data format...`）→ 挂起方案，保持 "EN 标题+EN 正文" 同行，中文标题与中文正文同行对照，不插中文到 EN 标题与 EN 正文之间；② 原文标题**独立一行**（`\paragraph{Annotation pipeline.}` 换行后接正文，**无论换行后有无空行**）→ 同样使用挂起方案（LaTeX 默认 `\paragraph` 为 run-in，标题换行接正文仍会同行渲染）。**禁止**输出 `\paragraph{EN\newline CN}` 合并式：默认 run-in 渲染下该形态会把中文标题粘到英文正文之前，呈现 "EN 标题\nCN标题 EN正文" 的错误版式。**合并后审计（必做）**：`grep -c 'paragraph{.*\\newline' <双语>/main.tex` 必须为 0；若历史工程存在残留合并式，转换方法：`\paragraph{EN.\newline \texorpdfstring{\zhstyle}{}CN。}` + 空行 + EN 正文 + `\begin{zh}` CN 正文 `\end{zh}` 改写为 `\paragraph{EN.} EN正文` / `\begin{zh}` `\paragraph{CN。} CN正文` `\end{zh}`，改后重编译。
 
-**嵌套 `\input` 解析 bug（2026-08-29 DriftingModels 实测）**：早期脚本的 `expand_inputs` 以「当前文件目录」而非「主文件目录」解析二级 `\input`（如 `sections/appendix.tex` 内的 `\input{sections/xxx.tex}` 被解析成 `sections/sections/xxx.tex`），嵌套文件不会被展开且两侧一致地"失败"，**无报错但附录双语丢失**。对策：合并前先用自写脚本按 LaTeX 语义（相对主文件目录）递归展平全部 `\input`/`\include`，再喂给合并脚本。
+**嵌套 `\input` 解析 bug**：早期脚本的 `expand_inputs` 以「当前文件目录」而非「主文件目录」解析二级 `\input`（如 `sections/appendix.tex` 内的 `\input{sections/xxx.tex}` 被解析成 `sections/sections/xxx.tex`），嵌套文件不会被展开且两侧一致地"失败"，**无报错但附录双语丢失**。对策：合并前先用自写脚本按 LaTeX 语义（相对主文件目录）递归展平全部 `\input`/`\include`，再喂给合并脚本。
 
 #### 已知坑位（务必遵守）
 
@@ -198,7 +198,7 @@ python3 scripts/merge_bilingual_artifacts.py \
 - **中文样式相对缩放**：`\zhstyle` 用 `\fontsize{\dimexpr\f@size pt * 9 / 10\relax}{...}`（`\f@size` 必须带 `pt` 单位，否则 "Illegal unit of measure"）。不要同时给 CJK 字体加全局 `Scale=0.9`，否则与 `\zhstyle` 双重缩放成 0.81。
 - **书签保护**：进入标题/图注的样式命令（`\zhstyle`、`\headingfont`）用 `\texorpdfstring{\zhstyle}{}` 包裹，并在 `\pdfstringdefDisableCommands` 里 `\let` 为空。
 - **不污染源目录**：合并工程放 `source/bilingual/<ID>/`，不得改写 `english` 与 `chinese` 两层的原文。
-- **ICML/`icml2026` 模板（无 `\title`、`\twocolumn[...]` 首页）双语方案（2026-08-29 实测）**：
+- **ICML/`icml2026` 模板（无 `\title`、`\twocolumn[...]` 首页）双语方案**：
   1. 脚本要求 CN 侧存在以 `\title` 开头的行（否则 StopIteration）；在 `\begin{document}` 前插入假 `\title{...}` 标记行（脚本会将其从输出 preamble 中剔除，不会编译）。
   2. `\twocolumn[...]` 首页块（含 `\icmltitle`、作者、teaser 图）**不能走脚本配对**（会双份输出导致括号不平衡）。对策：把首页区域在 EN/CN 两侧都替换为同一占位注释行（相同 para 块只输出一次），合并后手工替换为双语首页：`\icmltitle{\headingfont EN\\[3pt]\texorpdfstring{\zhstyle}{}CN}`、双语 `\captionof{figure}`（`\newline{} \texorpdfstring{\zhstyle}{}`）、`\begin{abstract}` 内 EN + `\par\begin{zh}CN\end{zh}`。
   3. **页眉 "Title Suppressed Due to Excessive Size"**：icml2026 用 `\vbox{\small\bf 运行标题}` 测高（>6.25pt 即报错），注入的 `\linespread{1.25}` 会撑高误判。对策：在 `\twocolumn[...]` 闭合 `]` **之后**加 `\makeatletter\gdef\@icmltitlerunning{EN title}\makeatother`。注意不能放在 `\twocolumn[...]` 参数内——参数读入时 `@` 不是 letter catcode，`\gdef\@icmltitlerunning` 会静默失效。
@@ -209,14 +209,14 @@ python3 scripts/merge_bilingual_artifacts.py \
 - **CN 段落块内重复 `\newcommand`**：EN 段与 CN（zh）段各含同一 `\newcommand{\kk}{...}`（块内容不完全相同导致未去重）时报 "Command \kk already defined"。对策：zh 块内的副本改为 `\providecommand`。
 - **中文斜体回退**：XeLaTeX 下 `\textit` 作用于中文时 PingFang 无斜体字形，加 `AutoFakeSlant=0.15`（`\setCJKmainfont[Color=...,AutoFakeSlant=0.15]{PingFang SC}`）。
 - **latexmk 后台运行**：`run_in_background` 时 shell 工作目录不持久，`cd ... && latexmk` 可能丢前缀；用 `latexmk -cd -xelatex /abs/path/main.tex` 最稳。
-- **IEEEtran 双语工程的标题/图注换行（2026-08-28 LLMMemory 实测）**：① `\section{EN\newline \texorpdfstring{\zhstyle}{}CN}` 中 `\newline`（`\@gnewline`：`\unskip\nobreak\hfil\break`）在 `\centering` 下因 breakpoint 后的 hfil 被保留、左右伸展不对称导致标题整行左偏不居中；改用 `\\`（`\@centercr`，每行独立段落即恢复居中），并在 `\pdfstringdefDisableCommands` 补 `\let\\\relax` 保书签。② IEEEtran 传统 `\@makecaption` 对宽度不超一行的图注走 `\hbox to\hsize` 路径，hbox 内 `\newline`/`\\` 的 penalty 被静默忽略 → 中英文图注粘成一行；需在双语工程 main.tex 重定义 `\@makecaption` 强制图注走 `\parbox[t]{\hsize}` 路径（复制类定义、删去单行 hbox 分支），caption 内换行用 `\\`。③ `\paragraph{EN\newline CN}` 在 IEEEtran run-in 机制下会把 CN 标题粘到英文正文前；正确形态为 `\paragraph{EN}`（EN 标题 run-in 接英文正文）+ 下一个 `zh` 环境开头插入 `\textbf{CN标题}\par`（CN 标题独立成行 + 中文正文）。④ ctex 会把 `\abstractname` 本地化为"摘要"，英文摘要行变成"摘要—English text"；`\renewcommand{\abstractname}{Abstract}` 恢复，中文摘要块加 `\textbf{摘要}——` 标签。⑤ IEEEtran 双语段落小标题的中英格式需一致：EN 是「`a)` 编号 + 斜体标题 + 冒号 + run-in 正文」，CN 对应 `{\itshape 中文标题：}中文正文`（同段接排，不要 `\textbf{标题}\par` 独立成行）；中文斜体需在 CJK 字体上加 `AutoFakeSlant`（如 0.15）才可见。⑥ 字体按本 skill 默认规范（Inter/Helvetica/PingFang SC）在本机的加载要点：fontspec 带 `Path=` 时必须用完整文件名（`Inter-Regular.otf` + `BoldFont=Inter-Bold.otf` 等，写族名 "Inter" 会报 cannot be found）；`Helvetica` 直接 `/System/Library/Fonts/Helvetica.ttc` 按族名加载（`BoldFont={Helvetica Bold}`、`ItalicFont={Helvetica Oblique}`）；`PingFang SC` 按 fontconfig 族名加载即可（勿写 AssetsV2 路径）；`Microsoft YaHei` 未安装时回退苹方。
+- **IEEEtran 双语工程的标题/图注换行**：① `\section{EN\newline \texorpdfstring{\zhstyle}{}CN}` 中 `\newline`（`\@gnewline`：`\unskip\nobreak\hfil\break`）在 `\centering` 下因 breakpoint 后的 hfil 被保留、左右伸展不对称导致标题整行左偏不居中；改用 `\\`（`\@centercr`，每行独立段落即恢复居中），并在 `\pdfstringdefDisableCommands` 补 `\let\\\relax` 保书签。② IEEEtran 传统 `\@makecaption` 对宽度不超一行的图注走 `\hbox to\hsize` 路径，hbox 内 `\newline`/`\\` 的 penalty 被静默忽略 → 中英文图注粘成一行；需在双语工程 main.tex 重定义 `\@makecaption` 强制图注走 `\parbox[t]{\hsize}` 路径（复制类定义、删去单行 hbox 分支），caption 内换行用 `\\`。③ `\paragraph{EN\newline CN}` 在 IEEEtran run-in 机制下会把 CN 标题粘到英文正文前；正确形态为 `\paragraph{EN}`（EN 标题 run-in 接英文正文）+ 下一个 `zh` 环境开头插入 `\textbf{CN标题}\par`（CN 标题独立成行 + 中文正文）。④ ctex 会把 `\abstractname` 本地化为"摘要"，英文摘要行变成"摘要—English text"；`\renewcommand{\abstractname}{Abstract}` 恢复，中文摘要块加 `\textbf{摘要}——` 标签。⑤ IEEEtran 双语段落小标题的中英格式需一致：EN 是「`a)` 编号 + 斜体标题 + 冒号 + run-in 正文」，CN 对应 `{\itshape 中文标题：}中文正文`（同段接排，不要 `\textbf{标题}\par` 独立成行）；中文斜体需在 CJK 字体上加 `AutoFakeSlant`（如 0.15）才可见。⑥ 字体按本 skill 默认规范（Inter/Helvetica/PingFang SC）在本机的加载要点：fontspec 带 `Path=` 时必须用完整文件名（`Inter-Regular.otf` + `BoldFont=Inter-Bold.otf` 等，写族名 "Inter" 会报 cannot be found）；`Helvetica` 直接 `/System/Library/Fonts/Helvetica.ttc` 按族名加载（`BoldFont={Helvetica Bold}`、`ItalicFont={Helvetica Oblique}`）；`PingFang SC` 按 fontconfig 族名加载即可（勿写 AssetsV2 路径）；`Microsoft YaHei` 未安装时回退苹方。
 - **pdfLaTeX 专用模板（bytedance.cls 等）的 XeLaTeX 兼容**：编译双语 PDF 需在工程副本内处理，不要改上游 cls：① `\pdfoutput=1` 与 `\pdfmapline{...}` 是 pdfTeX 原语，用 `\ifdefined\pdfoutput` / `\ifdefined\pdfmapline` 包裹；② 若模板重定义 `\sfdefault` 为自定义 TFM+TTF 字体（如 bytesans），XeLaTeX 无法使用，改为 `\ifXeTeX\renewcommand{\sfdefault}{lmss}\else ...\fi`，并在 `main.tex` 中 `\setsansfont{Helvetica}`（同时满足"标题 Helvetica"需求）；③ `\DisableLigatures`（microtype）仅 pdfTeX 可用，XeTeX 下跳过；④ sectsty 与 templatesec/titlesec 冲突（`\sectionfont already defined`），移除脚本注入的 `\usepackage{sectsty}` + `\allsectionsfont`，仅保留 `\newfontfamily\headingfont` 供 `\title` 使用；⑤ 检查模板中其他自定义字体族（如 `\fontfamily{bytesansmedium}`），XeTeX 下替换为 `lmss` 等可用族。
 - **脚本重跑会覆盖手工修改**：合并脚本每次运行都会重新注入样式并覆盖 `main.tex`，对模板的定制（如移除 sectsty、注入 `\setsansfont`）需要做成合并后的固定后处理步骤，或先跑脚本再统一修补。
 - **zh 内重复 `\label`**：若 `\label{...}` 与段落文本同属一个 para 块，双语合并会把 label 同时输出在英文侧与中文（zh）侧，导致 `Label ... multiply defined`。中文（zh）侧必须剥离 `\label{...}`（合并脚本已内置）。
-- **多行 `\caption`**：跨多行的表注/图注（如 Kodak 表注含内部 `%` 注释行）必须先折叠为单行再合并；caption 参数内以 `%` 开头的行为注释行，若不剔除会把其后同一行文本（包括 `\newline{} \texorpdfstring{...}` 与中文表注）整体注释掉，表现为表注只剩英文、中文丢失。
+- **多行 `\caption`**：跨多行的表注/图注（如表注含内部 `%` 注释行）必须先折叠为单行再合并；caption 参数内以 `%` 开头的行为注释行，若不剔除会把其后同一行文本（包括 `\newline{} \texorpdfstring{...}` 与中文表注）整体注释掉，表现为表注只剩英文、中文丢失。
 - **pdfLaTeX 源无 CJK 字体命令**：若源工程 preamble 没有 `\setCJK*` 命令（pdflatex + `\usepackage{CJKutf8}` 时代工程），字体替换不到任何行，合并后 XeLaTeX 中文会缺字体。需注释 `\usepackage{CJKutf8}` 并注入 `\usepackage{xeCJK}` + `\setCJKmainfont`/`\setCJKsansfont`/`\setCJKmonofont`（均加 `Color=<cn-color>`）。若中文等宽字体（如 Arial Unicode MS）本机缺失，回退 `PingFang SC`（先 `fc-list | grep -i <font>` 确认）。
-- **大表超宽（Overfull hbox）**：≥10 列的表（如 DiT 架构表）在版心内容易 `Overfull \hbox` 数十 pt（原论文固有）。可在双语工程 `main.tex` 内把该 `tabular` 用 `\resizebox{\linewidth}{!}{% ... %}` 包裹，不污染 `english` 与 `chinese` 两层。
-- **边距压缩与竖版大图溢出**：用户要求压缩页边距时，直接改双语工程 `main.tex` 的全部 `\newgeometry`（标题页、TOC、正文段各有独立 newgeometry，正文段常在 1.5in/1in 左右，可统一压到 0.5in/0.55in；teaser/visualization 宽图页 0.28in 已很小、参考文献保持不动）。注意：textwidth 变大后，竖版长截图（如 1100×2210 的更高分辨率示例图）按 `width=0.75\linewidth` 缩放会超出 letter 物理页高被裁，必须改用 `\includegraphics[width=...,height=0.9\textheight,keepaspectratio]`；超高浮动表（如多 subtable 大表）会把同页文字压到接近页底。验收用 PIL `getbbox()` 对每页渲染 PNG（阈值 200 非白）检查 L/R/T/B 边距 ≥0 且无空页，`Overfull` 应归零。此修改属脚本重跑会被覆盖的后处理，需固化进后处理清单。
+- **大表超宽（Overfull hbox）**：≥10 列的表在版心内容易 `Overfull \hbox` 数十 pt（原论文固有）。可在双语工程 `main.tex` 内把该 `tabular` 用 `\resizebox{\linewidth}{!}{% ... %}` 包裹，不污染 `english` 与 `chinese` 两层。
+- **边距压缩与竖版大图溢出**：用户要求压缩页边距时，直接改双语工程 `main.tex` 的全部 `\newgeometry`（标题页、TOC、正文段各有独立 newgeometry，正文段常在 1.5in/1in 左右，可统一压到 0.5in/0.55in；teaser/visualization 宽图页 0.28in 已很小、参考文献保持不动）。注意：textwidth 变大后，竖版长截图（超高分辨率示例图）按 `width=0.75\linewidth` 缩放会超出 letter 物理页高被裁，必须改用 `\includegraphics[width=...,height=0.9\textheight,keepaspectratio]`；超高浮动表（如多 subtable 大表）会把同页文字压到接近页底。验收用 PIL `getbbox()` 对每页渲染 PNG（阈值 200 非白）检查 L/R/T/B 边距 ≥0 且无空页，`Overfull` 应归零。此修改属脚本重跑会被覆盖的后处理，需固化进后处理清单。
 
 #### 默认字体与样式规范
 
@@ -231,12 +231,12 @@ python3 scripts/merge_bilingual_artifacts.py \
 | 中文相对字号 | 0.9 倍环境字号 | 段落/标题/图注各自环境字号 × 0.9，不写死磅值 |
 | 中文内容内英文/数字/符号 | 与中文一致 | 中文段落、标题中文、图注中文中的英文单词、数字、引用编号 `[12]`、`§` 符号、内联公式均同色同字号 |
 | 页面边距 | `0.7in` | 减小白边（原模板约 1.5in 左右 + 1in 上下）；用户要求压缩时可在双语工程 main.tex 直接改各 `\newgeometry`（正文段可至 0.5in/0.55in，详见"边距压缩与竖版大图溢出"坑位） |
-| 行距 | `\linespread{1.25}` | 模板 10pt 正文默认 12pt 行距偏密；注入 `\linespread{1.25}`（等价 `\renewcommand{\baselinestretch}{1.25}`）：西文 10pt→15pt（1.5×）、中文 9pt→13.5pt（1.5×9pt，zhstyle 按 `\baselineskip×9/10` 比例自动跟随，无需单独设置）。**必须同时**注入段距 `\setlength{\parskip}{0.5em plus 0.15em minus 0.1em}` 与去首行缩进 `\setlength{\parindent}{0pt}`（齐头排式），EN/CN 块之间才有清晰分段间隔，否则行距放大后段落依然挤在一起。副作用：页数约增 15-20%（NAUTILUS 实测 35→41 页），表格/图注随之增大需复查大表页不溢出；少量 Underfull（段末留白）属行距放宽的正常现象 |
+| 行距 | `\linespread{1.25}` | 模板 10pt 正文默认 12pt 行距偏密；注入 `\linespread{1.25}`（等价 `\renewcommand{\baselinestretch}{1.25}`）：西文 10pt→15pt（1.5×）、中文 9pt→13.5pt（1.5×9pt，zhstyle 按 `\baselineskip×9/10` 比例自动跟随，无需单独设置）。**必须同时**注入段距 `\setlength{\parskip}{0.5em plus 0.15em minus 0.1em}` 与去首行缩进 `\setlength{\parindent}{0pt}`（齐头排式），EN/CN 块之间才有清晰分段间隔，否则行距放大后段落依然挤在一起。副作用：页数约增 15-20%，表格/图注随之增大需复查大表页不溢出；少量 Underfull（段末留白）属行距放宽的正常现象 |
 
 实现要点：
 
 - 中文样式通过 `\zhstyle`（`\color{zhgray}` + `\fontsize{\dimexpr\f@size pt * 9 / 10\relax}{...}`）统一作用于：中文段落（`zh` 环境包裹）、abstract 中文、itemize 中文 item、标题与图注的中文部分（`\texorpdfstring{\zhstyle}{}` 包裹）。
-- 行距与段落注入位置在 `\newenvironment{zh}` 之后、`\title` 之前：`\linespread{1.25}` + `\setlength{\parskip}{0.5em plus 0.15em minus 0.1em}` + `\setlength{\parindent}{0pt}`。`\linespread` 在 preamble 生效于 `\begin{document}` 执行 `\normalsize` 时；手工修补既有双语工程 main.tex 时在 `\newenvironment{zh}` 后补同样三行即可（2026-08-25 NAUTILUS 实测，勿只加行距不加段距/缩进）。
+- 行距与段落注入位置在 `\newenvironment{zh}` 之后、`\title` 之前：`\linespread{1.25}` + `\setlength{\parskip}{0.5em plus 0.15em minus 0.1em}` + `\setlength{\parindent}{0pt}`。`\linespread` 在 preamble 生效于 `\begin{document}` 执行 `\normalsize` 时；手工修补既有双语工程 main.tex 时在 `\newenvironment{zh}` 后补同样三行即可（勿只加行距不加段距/缩进）。
 - 中文字体只加 `Color=7A7A7A`，**不加全局 `Scale`**，避免与 `\zhstyle` 双重缩放成 0.81 倍。
 - 中文等宽字体（`\setCJKmonofont`）保持 `Arial Unicode MS`，仅加同色。
 - 字体名依赖本机已安装字体；缺字体时 fontspec 会报错，先 `fc-list | grep -i <font>` 确认，再回退到已装近似字体。
@@ -353,8 +353,8 @@ python3 scripts/merge_bilingual_artifacts.py \
 - 图/表编号从 1 开始计，在全文中全局递增
 - 多个 `\includegraphics` 合并为同一图
 - 如果多个图表块相邻，或表格块紧邻图片块，只保留一条共享分割线；不得出现连续重复的分割线，例如 `---` 空行后紧接另一个 `---`。
-- 图片链接必须直接指向英文源码目录中的图片资源，**必须使用相对路径**（例如 `../source/english/2605.00809-GenLIP/figures/fig1.png`），不得使用绝对路径；如果一张图包含多个 `\includegraphics`，按原文顺序在同一图注前逐个插入 Markdown 图片引用。
-- 图片 alt 文本应使用图注摘要（例如 `![Qwen-VLA 概述](...)`），不得仅用 `![图](...)`。
+- 图片链接必须直接指向英文源码目录中的图片资源，**必须使用相对路径**（例如 `../source/english/<arXiv编号>-<技术简称>/figures/fig1.png`），不得使用绝对路径；如果一张图包含多个 `\includegraphics`，按原文顺序在同一图注前逐个插入 Markdown 图片引用。
+- 图片 alt 文本应使用图注摘要（例如 `![方法总览](...)`），不得仅用 `![图](...)`。
 - 生成后**必须验证所有图片链接的目标文件存在**；不存在时报告缺失项。
 - 若原始图片是 PDF，先在 PDF 所在目录生成同名 PNG（例如 `foo.pdf` → `foo.png`），再在 Markdown 中引用生成的 PNG；保留原始 PDF 文件，不要删除或替换上游资源。
 - 推荐转换命令：`pdftoppm -png -singlefile source/english/<paper>/figures/foo.pdf source/english/<paper>/figures/foo`。若 `pdftoppm` 不可用，可使用系统等价工具，但输出文件仍必须是同目录、同名 `.png`。
@@ -475,9 +475,9 @@ python3 scripts/merge_bilingual_artifacts.py \
 
 | 原文 | 翻译 |
 |------|------|
-| Physical AI | Physical AI（物理世界人工智能） |
-| Reasoner | 推理器 |
-| Generator | 生成器 |
+| end-to-end | 端到端 |
+| baseline | 基线 |
+| ablation study | 消融实验 |
 ```
 
 生成 Markdown 过程中遇到新的技术术语时追加到该表中。
@@ -539,7 +539,7 @@ python3 <skill_dir>/scripts/md_postcheck.py <markdown_file> [--source-dir <chine
 
 - 用户没有指定中英文时：中文翻译任务后默认编译 `source/chinese/`；否则编译 `source/english/` 的原文 PDF。
 - 编译前先读取 `00README.json`；如果其中声明了主文件、编译器或 TeX Live 版本，优先遵循。
-- 若没有 `00README.json`，通过 `latexmkrc`、`\documentclass`、主 `.tex` 文件、`\input` / `\include` 关系判断主文件。常见主文件名包括 `main.tex`、`paper.tex`、`BAAI-TechReport.tex`。
+- 若没有 `00README.json`，通过 `latexmkrc`、`\documentclass`、主 `.tex` 文件、`\input` / `\include` 关系判断主文件。常见主文件名包括 `main.tex`、`paper.tex` 等，部分工程用自定义名（以 `\documentclass` 所在文件为准）。
 
 #### 输出位置
 
@@ -623,7 +623,7 @@ latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
 - 退出码 0；日志无 `^!`、`LaTeX Error`、`Float too large`、`fontspec Error`。
 - `pdfinfo` 确认页数与纸张；渲染抽查首页、正文方法页、图注页、附录页、参考文献页。
 - 通过后复制 `main.pdf` 到 `translation/<arXiv编号>-<技术简称>-bilingual.pdf`，并清理 `.aux/.log/.out/.fls/.fdb_latexmk` 等中间产物（保留 `main.tex`、`main.bbl`、图片、bib、sty）。
-- **像素级边缘扫描（必做，2026-08-28 NAUTILUS 教训）**：`pdftotext -bbox` 只能量化**文字**越界，对矢量图（`\includegraphics` 的 PDF 图）溢出完全失明——曾因此误判 VFE 图已修复。必须渲染全部页面做像素检查：页面边缘 25px（100dpi 下约 0.25in，边距 0.7in 内不应有内容）内出现非白像素即溢出。检验方法本身也要先用已知有问题版本验证能检出，再用于验证新版：
+- **像素级边缘扫描（必做）**：`pdftotext -bbox` 只能量化**文字**越界，对矢量图（`\includegraphics` 的 PDF 图）溢出完全失明，文字检查通过不代表矢量图不溢出。必须渲染全部页面做像素检查：页面边缘 25px（100dpi 下约 0.25in，边距 0.7in 内不应有内容）内出现非白像素即溢出。检验方法本身也要先用已知有问题版本验证能检出，再用于验证新版：
 
 ```python
 from PIL import Image
@@ -698,7 +698,7 @@ rtk proxy python3 -m pytest tests/ -q                          # 3) 回归测试
 
 #### 验证
 
-- 构建期双语完整性审计（门禁，方案一）：`build_paper_html` 写页后自动执行 `scripts/sitegen/bilingual_audit.py` 的审计——以双语 main.tex 的 zh 载体（`\begin{zh}` 环境 + `\zhstyle`/@@ZHSPLIT@@ 行内标记，CJK-only sha1 key，宏定义语句剔除、单 token 无参文本宏在引用处展开）与产物 HTML 的 zh 区域做**多重集比对**，丢失/截断/重复/合并 → ValueError → `build_site` 记 [skip]（strict 模式 exit 1）。**fresh 构建出现 [skip] 即为真实丢失**：按审计消息（缺失=管线丢内容 / 多余=HTML 区域无源载体）先定位归一层（审计抽取保真 → preprocess 归一 → merge 产物），修完重跑，不得绕过或弱化门禁；历史页面未重建时其 [skip] 样失真可忽略。
+- 构建期双语完整性审计（门禁，方案一）：`build_paper_html` 写页后自动执行 `scripts/sitegen/bilingual_audit.py` 的审计——以双语 main.tex 的 zh 载体（`\begin{zh}` 环境 + `\zhstyle`/@@ZHSPLIT@@ 行内标记，CJK-only sha1 key，宏定义语句剔除、单 token 无参文本宏在引用处展开）与产物 HTML 的 zh 区域做**多重集比对**，丢失/截断/重复/合并 → ValueError → `build_site` 记 [skip]（strict 模式 exit 1）。**fresh 构建出现 [skip] 即为真实丢失**：按审计消息（缺失=管线丢内容 / 多余=HTML 区域无源载体）先定位归一层（审计抽取保真 → preprocess 归一 → merge 产物），修完重跑，不得绕过或弱化门禁；未重建的历史页面沿用旧产物，其失真不视为本次构建问题，判定一律以 fresh 构建为准。
 - 单测：`rtk proxy python3 -m pytest tests/ -q` 全绿（`tests/test_single_page.py` 是单页契约测试）。全量套件含 LaTeX 编译类测试，正常需数分钟；若 10 分钟无输出，用 `rtk proxy python3 -m pytest tests/<单文件> -q` 逐文件定位，不要无限等待。命令必须带 `rtk proxy` 前缀（裸 `python3 -m pytest` 会被 rtk 包装层错误快捷化为 spawn pytest 可执行文件，PATH 无 pytest 即报 No such file or directory）。
 - 产物静态检查（命令模板，`<HTML>` 为产物路径）：
 
@@ -706,67 +706,85 @@ rtk proxy python3 -m pytest tests/ -q                          # 3) 回归测试
 # 1) 占位=0：矢量图/插图缺失提示不得残留
 python3 -c "h=open('<HTML>',encoding='utf-8').read(); print(h.count('矢量图未能转换'), h.count('插图缺失'))"
 # 2) html.parser 栈平衡：零未闭合、零错配（参考实现见 tests/test_paper_page.py 的 DOM 断言）
-# 3) 宏展开内容存在：有 takeaway 盒子的论文查 'Takeaway' 计数>0；
-#    无此类宏的论文改查正文数值宏（\Human*/\Ant* 等）零未展开残留且展开值存在
+# 3) 宏展开内容存在：抽查正文自定义文本宏，产物中零未展开残留
+#    （\宏名 原样出现即残留）且其展开值存在
 # 4) 哨兵残留=0：__TIKZ__、__FIG__、@@ 不得出现在产物
 ```
 
-- 浏览器（ego-browser）：三种语言模式逐一截图检查显隐与几何（目录同行、浮窗尺寸、标签行内）。ego-browser CLI 挂起时不要反复重试，改用静态 DOM 检查并向用户说明。
+- 浏览器（ego-browser）：三种语言模式逐一截图检查显隐与几何（目录同行、浮窗尺寸、标签行内）。
 
 #### 已知坑位（务必遵守）
 
+**pandoc 转换与宏提取**
+
 - pandoc 只展开内置与显式提供的宏：自定义宏靠 `scripts/sitegen/texsource.py` 的 `extract_macros` 提取后随 preamble 提供。含 `@` 内部命令的定义（`\def\@fnsymbol` 等）整条跳过，否则独立编译必炸。
-- `\newcommand*` 星号形式提取时正则**不能以 `\b` 收尾**（`*` 与 `{` 之间无词边界，回溯后 `m.end()` 落在 `*` 前，语句被截成残缺定义），残缺定义会让 pandoc 解析崩溃、正文宏全部不展开——症状是某类内容（如 takeaway）整体消失。
+- `\newcommand*` 星号形式提取时正则**不能以 `\b` 收尾**（`*` 与 `{` 之间无词边界，回溯后 `m.end()` 落在 `*` 前，语句被截成残缺定义），残缺定义会让 pandoc 解析崩溃、正文宏全部不展开——症状是某类内容整体消失。
+- `\includegraphics[...]` 可选参数内的注释行/空白行会让 pandoc ConvertError：convert.py `_strip_comments_in_graphics_opts` 已内置。
+- pandoc 把 `'` 转义成 `&#39;`，公式送 KaTeX 前必须 `html.unescape`，否则 ParseError 后公式原码裸红显示。
+
+**双语配对与语言切换（assemble 层）**
+
 - 块级 zh（tcolorbox/minipage/列表）必须用 `<div class="zhblock">` 包裹，`<p>` 内嵌块级会被浏览器拆散 DOM；配对后必须做 **DOM 级**验证（html.parser 栈）确认 zhblock 是 `.pair` 直接子级——字符串断言看不出嵌套错误。
-- 外层 div 内嵌块级 EN + 相邻 div.zh 内也是块级的"包装形状"（takeawaypair 展开结果）必须走 `_WRAP_PAIR_RE` 预匹配，否则内层闭合标签被通用配对误当锚闭合，zhblock 嵌进 enz 内部，语言选择器全部失效。
-- pandoc 表格脆弱点已在 `scripts/sitegen/preprocess.py` 的 `normalize_float_envs` 统一归一（2026-11-30 NAUTILUS 实测类）：`threeparttable` 拆壳、`wraptable`→`table[t]`、`multirow`/`shortstack` 拆包、figure 内含 `\captionsetup{type=table}` 的 minipage→`table[h]`、纯表格 figure 拆壳（防表 caption 被二次提升为 figcaption 双份）。遇到新形状：先看审计 [skip] 消息分清缺失/多余再决定在哪层修。
+- 外层 div 内嵌块级 EN + 相邻 div.zh 内也是块级的"包装形状"（自定义盒子宏展开结果）必须走 `_WRAP_PAIR_RE` 预匹配，否则内层闭合标签被通用配对误当锚闭合，zhblock 嵌进 enz 内部，语言选择器全部失效。
+- **display 公式占位符会终结配对正则的防回溯捕获**：占位符本身是 `<div data-mid="mN"></div>`（div，不是 span——span 是行内公式），`_PAIR_RE` 的 `(?:(?!</div>).)*?` 在占位符自闭合 `</div>` 处硬停——EN 锚含 display 公式就永远配不上对，EN/ZH 副本双双恒显即"中英错乱"；ZH 侧更会把占位符的 `</div>` 误当 zh div 闭合，截断出未闭合 div。捕获必须把占位符当原子 token 放行（assemble.py `_MATH_PH_TOKEN` 分支）。**验收识别法**：定理/段落体内含 display 公式即落单（两种语言模式同时可见），构建后按定理类 div 全扫。
+- 行内配对（`_INLINE_PAIR_RE`）：zh span 闭合与容器闭合间可夹 `</em>`（斜体环境）等标签，惰性捕获跨 `</span></p>` 会吞掉后续全部段落并留未闭合 span.zh；`<div data-mid>` 占位符的 `</div>` 会被误当 zh 闭合。已内置：配对前把占位符改写为无尖括号哨兵（_mask/_unmask_math_placeholders）+ zh 捕获不跨 `</span>`/`</p>` + 尾部容忍夹层闭合标签。
+- **行内 zh 标记严禁插在段中**（后随 display 公式处）：产物 span.zh 会向后吞公式与其后英文正文——C2/合并产物必须用空行分隔的 `\begin{zh}…\end{zh}` 独立段。
+- **zh 环境内不得有未闭合花括号/孤立定界符**：verbatim 邻接的 `}`/`{\small` 碎片行（EN 段块与分组片段粘连所致）、孤立 `\[`/`\]` 粘连，都会让 pandoc 从该环境起吞掉后续大段内容；后者还需把 EN 侧紧邻 `\[` 移到 zh 环境之后（zh 环境必须在 math 区域外）。合并产物做碎片清理后再构建。
+- **zh 配对捕获里的内层 `</p>` 不能粗暴剥**：`_PAIR_RE` 的惰性 zh 捕获止于内层 `</div>`，zh 以内层 `</p>` 结尾（zh 块含定理环境 div.definition>p 时）——旧的尾部 `</p>` 剥除会吃掉它 → zhblock 内 `<p>` 无闭合，浏览器隐式收口把后续内容拆出语言容器。现在只剥完整裸 `<p>…</p>`（assemble.py `_strip_bare_p` 全匹配才剥）。**验收识别法**：html.parser 栈扫描 `<p>` 隐式闭合（`<p>` 未闭合又遇块级开始标签）。
+- **兄弟块配对形状（双语源复制整个环境进 zh 环境时）**：EN 块级 div 含嵌套子 div（pandoc 的 `algorithm>algorithmic`）+ 相邻 div.zh 是**兄弟**而非内层——`_PAIR_RE` 防回溯捕获止于内层 `</div>`、`_WRAP_PAIR_RE` 只认 div.zh 在外层内部，兄弟形状无人认领 → ZH 副本恒显。assemble.py `_SIB_BLOCK_PAIR_RE` 已内置（须先于 `_PAIR_RE`，内层原子捕获同样放行 display 占位符 token）。
+- **zh 环境只含 `\footnotetext` 时产出空 div.zh**：脚注内容走脚注区，zh div 变空盒——空配对噪声须在配对前丢弃（`_EMPTY_ZH_DIV_RE`），否则夹在已配对内容与下一对锚之间永远残留。
+- **含标题（`\paragraph` 等）的 zh 环境 → pandoc 输出 `<section class="zh">` 而非 div.zh**：配对正则全不认 → 整节恒显（高频形状）。转换层已内置 `_normalize_zh_sections`（平衡深度改写为 div.zh；footnotes 等其他 section 不动）。**改写产物与下游匹配器必须同步契约**：归一化产物带 id（`<div id="…" class="zh">`），下游配对正则不得硬编码字面 `<div class="zh">`——assemble.py 统一用属性容忍的 `_ZH_OPEN`（`\bclass="zh"` 锚定，不会误配 zhblock）。验收加查 `<section[^>]*class="zh"` 残留=0。
+- **多段块序列配对缺失**：`_PAIR_RE` 只能锚最后一个 EN 块 → 前面段落裸露恒显，ZH 整体吞进 p.zhblock 会产出 **p 嵌套（非法 HTML）**——浏览器隐式闭合把内层段落拆出语言容器、全模式可见。assemble.py `_bulk_pair_sub`（线性标签扫描）：EN 块序列（p/h4-h6 混合）+ div.zh 内块序列，等量同型逐段 1:1（标题对包 enz/zhblock div——pair 的 h4 子级没有语言隐藏规则）；不等量/型别错位打包 div.enz+div.zhblock。验收加查 p 嵌套（`<p class="zhblock"><p>`）=0。
+- **配对类测试必须用 pandoc 真实换行布局**：紧凑单行字符串能配、元素间带 `\n` 的真实输出配不上（`<div class="zh">` 开标签后的换行曾是块序列正则的盲区）。手写测试样例一律按 pandoc 实际输出换行排版。
+- **正则回溯灾难（曾把单页构建挂到数十分钟）**：(a) `(?:TOKEN|(?!</p>).)` 的 token 分支与通配点重叠——懒惰回溯时每处 math 占位符两条路径；(b) `(\s*X\s*)+` 边界空白二义；(c) **p+h4 交替序列**是最大指数源（纯 p 序列线性、含 h4 交替爆炸）；「整体失配」的输入（无 zh div 的 zh-only 页，每段起点全量失败回溯）是温床。**出路是线性标签扫描（`_bulk_pair_sub`），不要继续调正则**——每次"修复"只挪走一个指数源。挂死类缺陷不会在功能测试露头：**性能回归必须进套件**（构造含占位符段落 × 无配对目标的输入，断言秒级完成；RED 阶段会真挂死，用子进程 timeout 强杀守卫跑 RED）。
+- **h4-h6 段落级标题（`\paragraph` 惯用法）也要双语**：无 zen 包裹时 zh 模式 EN 半截恒显、en 模式 span.zh 恒显。make_toc 内 `_wrap_h46` 已内置（不进目录、不编号）。
+- **通用行内显隐规则**：正文/标题/表格内未配对的 `span.zh`/`span.zen` 曾全模式恒显。site.css 已内置 `body.lang-en span.zh` / `body.lang-zh span.zen` 通用隐藏（双语模式都显示）。
+- **混语言脚注区**：脚注 li 级 EN/CJK 交错、fn 锚点 id 必须保留——li 级语言分类 fzh/fzen（启发式：CJK>10 字 / EN 词组≥8；已有 class 不动），site.css 按模式隐藏整条。普通列表 li 不受影响（只认 id="fnN"）。
+- **定理族编号必须镜像 pandoc**：pandoc 对 amsthm 定理族环境（theorem/lemma/proposition/definition/observation/…）按类型独立计数、EN/ZH 副本逐实例计入（EN=1,3,5…ZH=2,4,6…）。numbering.py 计数器表必须含同集合，`\ref{prop:x}` 才能对上页面上 pandoc 印的 "Proposition N."。algorithm/algorithm2e 走 alg 计数器。
+
+**审计门禁（bilingual_audit 契约）**
+
 - 审计抽取器（`bilingual_audit.py`）与装配层（`assemble.py`）的 zh 形状识别约定必须同步改（zhblock/fzh/span.zh 采集面、figcaption 合成「图/表 N：」前缀剥离、目录/顶栏/sec-abs/sec-refs/KaTeX annotation 排除清单等），改动一侧必须连跑 `tests/test_bilingual_audit.py` 与 `tests/test_build_cli.py`。
-- 审计门禁只约束**双语层论文**（`paper.bilingual`）：纯中文层论文 src_dir 是 chinese 层、无 zh 载体真值，误审会把整页判多余（OceanGPT 实测）。
-- 挂起式段落 EN 序列被 display 公式占位符夹断时，zh 侧前导 h4 标题会与正文合并进单一 zhblock → 标题载体缺失 + 正文错配（Jeva 实测）：assemble.py pack 分支已内置 zh_inner 以 h4-h6 开头时拆为同 pair 内两个 zhblock 直接子级（`.pair > .zhblock` CSS 语义保持）。
-- 行内配对（`_INLINE_PAIR_RE`）：zh span 闭合与容器闭合间可夹 `</em>`（proposition 斜体）等标签，惰性捕获跨 `</span></p>` 会吞掉后续全部段落并留未闭合 span.zh（Jeva：span 开闭 101/100 静默丢帧）；`<div data-mid>` 占位符的 `</div>` 会被误当 zh 闭合。已内置：配对前把占位符改写为无尖括号哨兵（_mask/_unmask_math_placeholders）+ zh 捕获不跨 `</span>`/`</p>` + 尾部容忍夹层闭合标签。实现坑：捕获组必须包住非捕获内层（`((?:…))*?`），unmask 的占位 id 用 `\w+`（m1 带字母）。
-- 挂起式标题可无中文（`\paragraph{Choice。}`）：审计源侧标题载体绕过「无中文丢弃」、直接走 `_content_key`（alnum 回退），否则 HTML 侧 h4 区域报多余（Jeva Choice/Noul/Score 实测）。
-- **行内 zh 标记严禁插在段中**（后随 display 公式处）：产物 span.zh 会向后吞公式与其后英文正文——C2/合并产物必须用空行分隔的 `\begin{zh}…\end{zh}` 独立段（Jeva 实测事故形态）。
-- **zh 环境内不得有未闭合花括号/孤立定界符**：verbatim 邻接的 `}`/`{\small` 碎片行（EN 段块与分组片段粘连所致）、孤立 `\[`/`\]` 粘连，都会让 pandoc 从该环境起吞掉后续大段内容（Jeva 实测）；后者还需把 EN 侧紧邻 `\[` 移到 zh 环境之后（zh 环境必须在 math 区域外）。合并产物做碎片清理后再构建。
-- `\includegraphics[...]` 可选参数内的注释行/空白行会让 pandoc ConvertError：convert.py `_strip_comments_in_graphics_opts` 已内置（Jeva 实测）。
-- 挂起式段落（zh 环境首部 `\paragraph{CN标题。}正文`）在产物侧是 h4 标题区域 + zhblock 正文两个区域：审计抽取器按 `_ZH_ENV_HEAD_RE` 拆标题/正文两载体镜像该语义（PixelDiffusion 实测：不拆则合并载体缺失+区域多余成对）。
-- 含 `\diagbox` 的 table 族环境会被 convert 层抽哨兵独立编译 PNG（caption 文字进图片，不可审计）：审计与 tikzpicture 同类排除，否则假缺失（PixelDiffusion 解码器设计表实测；`normalize_float_envs` 先 table*→table，故原始 table*/wraptable/longtable 都要排除）。
+- 审计门禁只约束**双语层论文**（`paper.bilingual`）：纯中文层论文 src_dir 是 chinese 层、无 zh 载体真值，误审会把整页判多余。
+- 挂起式段落 EN 序列被 display 公式占位符夹断时，zh 侧前导 h4 标题会与正文合并进单一 zhblock → 标题载体缺失 + 正文错配：assemble.py pack 分支已内置 zh_inner 以 h4-h6 开头时拆为同 pair 内两个 zhblock 直接子级（`.pair > .zhblock` CSS 语义保持）。
+- 挂起式段落（zh 环境首部 `\paragraph{CN标题。}正文`）在产物侧是 h4 标题区域 + zhblock 正文两个区域：审计抽取器按 `_ZH_ENV_HEAD_RE` 拆标题/正文两载体镜像该语义（不拆则合并载体缺失+区域多余成对）。
+- 挂起式标题可无中文（如 `\paragraph{Choice。}`）：审计源侧标题载体绕过「无中文丢弃」、直接走 `_content_key`（alnum 回退），否则 HTML 侧 h4 区域报多余。
+- 含 `\diagbox` 的 table 族环境会被 convert 层抽哨兵独立编译 PNG（caption 文字进图片，不可审计）：审计与 tikzpicture 同类排除，否则假缺失（`normalize_float_envs` 先 table*→table，故原始 table*/wraptable/longtable 都要排除）。
 - zh 环境里纯命令（`\renewcommand`/`\setcounter` 族）不是载体（不渲染可审计文本，审计侧不采）；裸 `\zhstyle` 独占行（minipage 表注惯例）与跨行 caption 的 CN 延续按块收集（`_block_open_depth`）。
-- **display 公式占位符会终结配对正则的防回溯捕获**：占位符本身是 `<div data-mid="mN"></div>`（div，不是 span——span 是行内公式），`_PAIR_RE` 的 `(?:(?!</div>).)*?` 在占位符自闭合 `</div>` 处硬停——EN 锚含 display 公式就永远配不上对，EN/ZH 副本双双恒显即"中英错乱"（SamplingSFT Definition 3/4、Proposition 1/2 事故）；ZH 侧更会把占位符的 `</div>` 误当 zh div 闭合，截断出未闭合 div。捕获必须把占位符当原子 token 放行（assemble.py `_MATH_PH_TOKEN` 分支）。**验收识别法**：定理/段落体内含 display 公式即落单（两种语言模式同时可见），构建后按定理类 div 全扫。
+- 无参单 token 文本宏（如 `\renewcommand{\appname}{附录\xspace}`）的展开体常含中文：审计源侧先在引用处展开再取 key，宏定义语句本身从 body 剔除（见"验证"节）。
+
+**表格与浮动归一（preprocess/sanitize）**
+
+- pandoc 表格脆弱点已在 `scripts/sitegen/preprocess.py` 的 `normalize_float_envs` 统一归一：`threeparttable` 拆壳、`wraptable`→`table[t]`、`multirow`/`shortstack` 拆包、figure 内含 `\captionsetup{type=table}` 的 minipage→`table[h]`、纯表格 figure 拆壳（防表 caption 被二次提升为 figcaption 双份）。遇到新形状：先看审计 [skip] 消息分清缺失/多余再决定在哪层修。
+- **`\twocolumn[…]` 通栏 teaser 与 `\captionof`**：pandoc 的可选参数扫描处理不了参数内的环境——`\twocolumn[\begin{center}…\end{center}]` 里 center 永远等不到闭合，报 `expecting \end{document}`；`\captionof{figure|table}{…}` 在浮动体外则被**连参静默吞掉**（题注消失）。sanitize 已内置：`\twocolumn` 是纯版式命令，剥命令与方括号定界符保留内容（括号配平失败回退原文）；`\captionof{figure|table}{…}` 重写为 `\begin{figure|table}[H]\caption{…}\end{…}`。**逐实例扫描循环里 `re.search(doc, idx)` 的 match 坐标是绝对位置——不得再加 idx**（首轮 idx=0 碰巧正确，第二个实例起双重累加把重写落点飞到无关正文：空 caption + 任意残尾、构建直接炸）。测试必须覆盖**同文档多实例**（嵌套组/多行参数），单实例测试测不出坐标累加错误。
+- **`\multicolumn` 内层列规格含 `@` 表达式会让整表退化**：`\multicolumn{2}{@{}l}{…}` / `{r@{}}` 让 pandoc 的表格解析器失败，连正常数据行一起丢成段落（对照组：`\multicolumn{2}{l}{…}` 正常、`@{}` 在表级列规格里正常）。sanitize 已剥 multicolumn 内层的 `@{}`/`|`。**验收识别法**：页面上表格内容以「A & B」字面形式出现、或只剩表头加粗行、或整表缺失——先怀疑表格环境退化，对照源文件表格环境（longtable/multicolumn+@）定位。
+- **longtable 必须转成 table+tabular**：pandoc 解析不了 `\endfirsthead/\endhead/\endfoot/\endlastfoot` 机制——列规格泄漏成字面文本、表头行重复两遍、全部行退化成 `&` 相连的段落、不产生 `<table>`。构建已内置转换（convert.py `longtable_to_tabular`：剥 head/foot 块、保留 endfirsthead 表头行作首行、caption+label 保留在 table 内、p/含控制序列长度的列退化为固定宽度）。
+- **`\captionof{figure|table}{…}` 的 label 绑定用 pending 计数器**（ICML teaser 惯用法 `\twocolumn[\begin{center}\captionof{figure}{…}\label{fig:teaser}…\end{center}]`）。TeX 语义：label 绑最近的计数器步进——captionof 步进 fig/tab 并置 pending，label 取 pending；浮动环境内的 captionof 不重复步进（caption 已随环境步进）；编号环境/节开始重置 pending（numbering.py 已内置）。
+- **注释块 `%\{` 开头、孤立 `}` 结尾的模板文物会让 pandoc 报 `unexpected }`**（如标题区 center 内 `%{\normalsize…` 多行注释 + 忘注释的裸 `}`；TeX 容忍、pandoc 不容忍）。sanitize 已内置 `_neutralize_commented_open_stray_brace`：孤立 `}` 行紧跟的注释行串含行首 `%{` → 该 `}` 注释掉。规则锚定行首 `%{`（整块被注释的组开头），`{\large` + 注释 + `}` 的合法结构不受影响；注释行内**其他位置**的 `{`（如 `% $^{number}$`）不算开启。
+
+**tikz/算法独立编译（convert/compile_tikz）**
+
 - tikz/复杂表格片段转图：复制论文自带 `.sty/.cls` 进编译目录；`table` 浮动转 `center`、`\caption` 转 `\captionof`；用 `article + varwidth` 包裹（standalone 竖排模式不支持 center/换行）；`@@ZHSPLIT@@` 哨兵转 `\\`。**内容全被注释的 tikzpicture（模板横幅残留）跳过抽取**（`_has_drawable_content`：剥 begin/end 含 `[options]` 后无未注释非空行即不抽）——抽取后哨兵编译必败、占位符又被 pandoc 静默吞掉；留原文给 pandoc 干净（env 消失、正文无损）。判内容时别按行排除 begin/end——单行环境（`\begin{tikzpicture}\draw…\end{tikzpicture}` 同行）会被误杀。
 - `\usetikzlibrary{…}` 必须随宏提取进入独立编译（缺库报 Unknown arrow tip kind 'Stealth' 等）；tikzpicture 内嵌 `\includegraphics` 时被引用图片必须一并复制进编译目录（只复制 .sty/.cls 会报 File not found），且需确保 `graphicx` 在包列表。
 - `\resizebox{\textwidth}{!}{%…tikz…%}` 包裹片段时，哨兵在 pandoc 未知命令参数内会被**连参静默丢弃**——产物只剩图注、无占位无提示。转换层必须在哨兵替换后剥掉包住哨兵的 resizebox 包装（见 convert.py unwrap_resizebox_around_sentinels）。验收时若图片数比原文图表数少且无占位，优先怀疑此类静默丢失。
-- **`\end{equation}` 与英文后文之间无空行（共享公式惯例）**：LaTeX 语义下这仍是同一段落，pandoc 会把 display 公式与英文后文并成一个 `<p>` → 双语配对后公式落进英文侧，中文模式下公式消失。转换层已在占位替换后把「段首 display 占位 + 同段文本」拆成独立段落（convert.py `_LEADING_MATH_SPLIT_RE`，只认 div 占位、行内公式不受影响）。**验收识别法**：中文模式下浏览公式时逐节检查，编号公式若整体消失即此坑。
+- **figure 环境内 `\newcommand` 包装宏会让图静默消失**：论文惯用自定义角标/存盒包装宏（定义写在 figure 体内，如 `\newcommand{\xx}[2]{\sbox…\usebox…}`），调用形如 `\xx{a}{\includegraphics{…}}`。pandoc 会**注册并展开体内定义的宏**，展开时参数组里的 `\includegraphics` 被静默丢弃——即使定义是 `\usebox{#2}` 也一样；结构（subfigure/minipage div、caption、label 锚点）全部还在，只有图消失，页面表现为**空的圆角占位框**。`\newsavebox` 本身无害，`\sbox{\box}{IMG}` 是存图调用需剥壳。转换层已内置通用剥壳（convert.py `_unwrap_graphic_wrappers`：参数组含 `\includegraphics`/`__TIKZ__` 哨兵的自定义命令保留含图组、迭代剥到不动点，安全清单见 `_UNWRAP_SAFE_CMDS`）。**验收识别法**：页面图片数少于原文图表数、图注正常但图区空白，逐图核对；优先怀疑包装宏（adjustbox/raisebox/rotatebox 链及自定义存盒宏）与 resizebox 类静默丢失。已知的次要残留：`\makebox/raisebox/rotatebox` 包的**纯文字**（如旋转的 y 轴标签）不在剥壳范围（只剥含图组），仍会被 pandoc 丢弃。
+- **preamble 存盒包装宏会让表/图静默消失**：`\newcommand{\xx}[1]{\savebox{\box}{#1}…\usebox{…}}`（超宽缩放惯例）被 pandoc 注册展开，参数组里的 `tabular`/图被丢弃——与含图包装宏同类。`_unwrap_graphic_wrappers` 的含内容参数组判定已覆盖 `\begin{tabular}` 族环境，安全清单外的包装宏一律剥壳保留内容。
 - **论文模板的排版副作用会污染 tikz 独立编译渲染（两类机制，均可致"整页空白图"）**：
-  1. **会议模板竖尺**（ICLR/CVPR 系：sty 内 `\AddToShipoutPicture` + `\ifxxxfinal\else` 在每次 shipout 向页边画零填充行号尺 000-046；iclr2027 的开关是 `\iclrfinalcopy`，普通 preamble 宏提取不带裸语句所以进不了独立编译）。它是 shipout 覆盖层，`\pagestyle{empty}`/`\thispagestyle` **管不住**；lineno 包的 `\AtBeginDocument{\linenumbers}` 行号同理。
-  2. **窄文本块裁图**：模板把 `\textwidth` 改窄并居中（iclr2027 为 5.5in）时，tikz 内嵌 `\includegraphics[width=\linewidth]` 从文本左边距起排，图按页宽/默认版式计算就超出右页边被**整段裁掉**（HJEPA ant/entity_traces 图例截断事故）。
-  构建已压制（compile_tikz：`\begin{document}` 后注入 `\ifdefined\nolinenumbers\nolinenumbers\fi` + `\ifdefined\iclrfinal\iclrfinaltrue\fi` + `\ifdefined\ClearShipoutPictureBG\ClearShipoutPictureBG\fi` + `\thispagestyle{empty}`；document 前把 `\oddsidemargin/-evensidemargin=-1in`、`\textwidth/\columnwidth/\linewidth=\paperwidth`，图完整落页后由 pdfcrop 裁到内容区）。**验收识别法**：渲染图出现行号/页码/页眉，或图片长宽比接近整页而内容缩在角落，或图右侧文字被垂直截断——均属 sty 副作用泄漏，对照 `figures/` 原始 PDF 判断裁切是否来自编译。
-- **figure 环境内 `\newcommand` 包装宏会让图静默消失**：论文惯用 `\newcommand{\cornerlabel}[2]{\sbox…\usebox…}` 等角标包装宏（定义写在 figure 体内），调用形如 `\cornerlabel{a}{\includegraphics{…}}`。pandoc 会**注册并展开体内定义的宏**，展开时参数组里的 `\includegraphics` 被静默丢弃——即使定义是 `\usebox{#2}` 也一样；结构（subfigure/minipage div、caption、label 锚点）全部还在，只有图消失，页面表现为**空的圆角占位框**。`\newsavebox` 本身无害，`\sbox{\box}{IMG}` 是存图调用需剥壳。转换层已内置通用剥壳（convert.py `_unwrap_graphic_wrappers`：参数组含 `\includegraphics`/`__TIKZ__` 哨兵的自定义命令保留含图组、迭代剥到不动点，安全清单见 `_UNWRAP_SAFE_CMDS`）。**验收识别法**：页面图片数少于原文图表数、图注正常但图区空白，逐图核对；优先怀疑包装宏（cornerlabel/adjustbox/raisebox/rotatebox 链）与 resizebox 类静默丢失。已知的次要残留：`\makebox/raisebox/rotatebox` 包的**纯文字**（如旋转的 y 轴标签）不在剥壳范围（只剥含图组），仍会被 pandoc 丢弃。
-- **longtable（如附录符号表）必须转成 table+tabular**：pandoc 解析不了 `\endfirsthead/\endhead/\endfoot/\endlastfoot` 机制——列规格（`@{}l p{0.78\textwidth}@{}`）泄漏成字面文本、表头行重复两遍、全部行退化成 `&` 相连的段落、不产生 `<table>`（HJEPA 符号表事故）。构建已内置转换（convert.py `longtable_to_tabular`：剥 head/foot 块、保留 endfirsthead 表头行作首行、caption+label 保留在 table 内、p/含控制序列长度的列退化为固定宽度）。
-- **`\twocolumn[…]` 通栏 teaser 与 `\captionof`（DriftingModels 构建失败事故）**：pandoc 的可选参数扫描处理不了参数内的环境——`\twocolumn[\begin{center}…\end{center}]` 里 center 永远等不到闭合，报 `expecting \end{document}`；`\captionof{figure|table}{…}` 在浮动体外则被**连参静默吞掉**（题注消失）。sanitize 已内置：`\twocolumn` 是纯版式命令，剥命令与方括号定界符保留内容（括号配平时 `{}` 组内容与 `\` 转义字符不计深度；正则 `(?=\[)` 是前瞻不消费 `[`，定位后要显式 `j += 1`，配平失败回退原文）；`\captionof{figure|table}{…}` 重写为 `\begin{figure|table}[H]\caption{…}\end{…}`。**逐实例扫描循环里 `re.search(doc, idx)` 的 match 坐标是绝对位置——不得再加 idx**（首轮 idx=0 碰巧正确，第二个实例起双重累加把重写落点飞到无关正文：空 caption + 任意残尾、构建直接炸；Lance/Mage-VL 全量重建 skipped 事故）。测试必须覆盖**同文档多实例**（嵌套组/多行参数），单实例测试测不出坐标累加错误。
-- **`\multicolumn` 内层列规格含 `@` 表达式会让整表退化**：`\multicolumn{2}{@{}l}{…}` / `{r@{}}` 让 pandoc 的表格解析器失败，连正常数据行一起丢成段落（对照组：`\multicolumn{2}{l}{…}` 正常、`@{}` 在表级列规格里正常）。sanitize 已剥 multicolumn 内层的 `@{}`/`|`。**验收识别法**：页面上表格内容以「A & B」字面形式出现、或只剩表头加粗行、或整表缺失——先怀疑表格环境退化，对照源文件表格环境（longtable/fitline/multicolumn+@）定位。
-- **preamble 存盒包装宏（`\fitline` 等）会让表/图静默消失**：`\newcommand{\fitline}[1]{\savebox{\box}{#1}…\usebox{…}}`（超宽缩放惯例）被 pandoc 注册展开，参数组里的 `tabular`/图被丢弃——与 cornerlabel 同类（HJEPA 三个表格消失事故）。`_unwrap_graphic_wrappers` 的含内容参数组判定已覆盖 `\begin{tabular}` 族环境，安全清单外的包装宏一律剥壳保留内容。
+  1. **会议模板竖尺**（ICLR/CVPR 系：sty 内 `\AddToShipoutPicture` + `\ifxxxfinal\else` 在每次 shipout 向页边画零填充行号尺；如 ICLR 系模板的开关是 `\iclrfinalcopy`，普通 preamble 宏提取不带裸语句所以进不了独立编译）。它是 shipout 覆盖层，`\pagestyle{empty}`/`\thispagestyle` **管不住**；lineno 包的 `\AtBeginDocument{\linenumbers}` 行号同理。
+  2. **窄文本块裁图**：模板把 `\textwidth` 改窄并居中时，tikz 内嵌 `\includegraphics[width=\linewidth]` 从文本左边距起排，图按页宽/默认版式计算就超出右页边被**整段裁掉**。
+  构建已压制（compile_tikz：`\begin{document}` 后注入 `\ifdefined\nolinenumbers\nolinenumbers\fi` + 对各类 `\ifxxxfinal` 开关置 true + `\ifdefined\ClearShipoutPictureBG\ClearShipoutPictureBG\fi` + `\thispagestyle{empty}`；document 前把 `\oddsidemargin/-evensidemargin=-1in`、`\textwidth/\columnwidth/\linewidth=\paperwidth`，图完整落页后由 pdfcrop 裁到内容区）。**验收识别法**：渲染图出现行号/页码/页眉，或图片长宽比接近整页而内容缩在角落，或图右侧文字被垂直截断——均属 sty 副作用泄漏，对照 `figures/` 原始 PDF 判断裁切是否来自编译。
+- **algorithm2e 伪代码环境必须抽哨兵走独立编译**：pandoc 解析不了 `\SetKwInOut/\Input/\For/\Return`，全部静默丢失 → Algorithm 块整体消失。转换层 `_extract_tikz` 已含 algorithm2e；独立编译还有两个前置，均在 compile_tikz 内置：(a) texsource 抽 usepackages 时剥掉了算法包选项——algorithm2e 无 `algo2e` 选项时环境名是 `algorithm` 而非 `algorithm2e`，报 Undefined environment，检测到片段含该环境时重注入 `[ruled,linesnumbered,algo2e]`；(b) `fontawesome/fontawesome5` 依赖系统装好的图标字体，缺字体整次编译直接炸，片段无 `\fa` 命令时剔除。
+- **双语哨兵 → `\\` 的替换必须分位置**（compile_tikz）：组首 `{\zhstyle …}`（双语续行惯例）、行首哨兵、`\newline{}` 后紧跟哨兵——这些位置换行已存在，直接删标记；只有行中哨兵才换成 `\\`。`\\` 落在 algorithm2e 行首竖直模式报 "There's no line here to end"；错误行号会被 TeX 报到很远的后续语句上，别信 l.NNN，用探针二分定位（全量 → 去疑似形状 → 对照）。
+- **`\end{equation}` 与英文后文之间无空行（共享公式惯例）**：LaTeX 语义下这仍是同一段落，pandoc 会把 display 公式与英文后文并成一个 `<p>` → 双语配对后公式落进英文侧，中文模式下公式消失。转换层已在占位替换后把「段首 display 占位 + 同段文本」拆成独立段落（convert.py `_LEADING_MATH_SPLIT_RE`，只认 div 占位、行内公式不受影响）。**验收识别法**：中文模式下浏览公式时逐节检查，编号公式若整体消失即此坑。
 - compile_tikz 失败仅返回 None、警告不含 xelatex 日志、workdir 随构建删除：需要诊断时在 scripts 外手工复刻 doc 构造跑 xelatex 取完整日志（技能执行者不要为此改构建代码，向用户报告）。
-- pandoc 把 `'` 转义成 `&#39;`，公式送 KaTeX 前必须 `html.unescape`，否则 ParseError 后公式原码裸红显示。
-- ego-browser 验证必须在重建后重新 goto：旧 page 是陈旧 DOM，会产生假阴性。ego-browser CLI 挂起时不要反复重试，改用静态 DOM 检查并向用户说明。脚本文件方式（`ego-browser … script.js`）在本机不可用，改用 `-e "$(cat 文件)"` 传整段脚本。
-- **algorithm2e 伪代码环境必须抽哨兵走独立编译**：pandoc 解析不了 `\SetKwInOut/\Input/\For/\Return`，全部静默丢失 → Algorithm 块整体消失（SamplingSFT Algorithm 1 事故）。转换层 `_extract_tikz` 已含 algorithm2e；独立编译还有两个前置，均在 compile_tikz 内置：(a) texsource 抽 usepackages 时剥掉了算法包选项——algorithm2e 无 `algo2e` 选项时环境名是 `algorithm` 而非 `algorithm2e`，报 Undefined environment，检测到片段含该环境时重注入 `[ruled,linesnumbered,algo2e]`；(b) `fontawesome/fontawesome5` 依赖系统装好的图标字体，缺字体整次编译直接炸，片段无 `\fa` 命令时剔除。
-- **双语哨兵 → `\\` 的替换必须分位置**（compile_tikz）：组首 `{\zhstyle …}`（双语续行惯例）、行首哨兵、`\newline{}` 后紧跟哨兵——这些位置换行已存在，直接删标记；只有行中哨兵才换成 `\\`。`\\` 落在 algorithm2e 行首竖直模式报 "There's no line here to end"（SamplingSFT Algorithm 1 编不出来根因之三；错误行号会被 TeX 报到很远的后续语句上，别信 l.NNN，用探针二分定位：全量 → 去疑似形状 → 对照）。
-- **定理族编号必须镜像 pandoc**：pandoc 对 amsthm 定理族环境（theorem/lemma/proposition/definition/observation/…）按类型独立计数、EN/ZH 副本逐实例计入（EN=1,3,5…ZH=2,4,6…）。numbering.py 计数器表必须含同集合，`\ref{prop:x}` 才能对上页面上 pandoc 印的 "Proposition N."（SamplingSFT prop:scale 错号事故）。algorithm/algorithm2e 走 alg 计数器。
-- **`\captionof{figure|table}{…}` 的 label 绑定用 pending 计数器**（ICML teaser 惯用法 `\twocolumn[\begin{center}\captionof{figure}{…}\label{fig:teaser}…\end{center}]`）。TeX 语义：label 绑最近的计数器步进——captionof 步进 fig/tab 并置 pending，label 取 pending；浮动环境内的 captionof 不重复步进（caption 已随环境步进）；编号环境/节开始重置 pending（numbering.py 已内置，DriftingModels fig:teaser ?? 引用事故）。
-- **zh 配对捕获里的内层 `</p>` 不能粗暴剥**：`_PAIR_RE` 的惰性 zh 捕获止于内层 `</div>`，zh 以内层 `</p>` 结尾（zh 块含定理环境 div.definition>p 时）——旧的尾部 `</p>` 剥除会吃掉它 → zhblock 内 `<p>` 无闭合，浏览器隐式收口把后续内容拆出语言容器（SamplingSFT 定义块 DOM 断裂事故）。现在只剥完整裸 `<p>…</p>`（assemble.py `_strip_bare_p` 全匹配才剥）。**验收识别法**：html.parser 栈扫描 `<p>` 隐式闭合（`<p>` 未闭合又遇块级开始标签）。
-- **落单定理扫描的两类假象**：(a) 定理 div 直接子级是完整 `div.pair`（双语源以内联 `@@ZHSPLIT@@` 把中文副本写进定理段 → 行内配对把 pair 放进定理 div **内部**）是功能正确形状，扫描须接受"pair 父级"，只报既非 pair 子级、又无 pair 子级的定理 div（DriftingModels Proposition 1 误报）；(b) KaTeX 渲染产物内嵌 `<annotation encoding="application/x-tex">` 原始 TeX，tag-strip 纯文本 dump 会把它暴露成"裸 LaTeX 泄漏"假象——判断公式泄漏看 katex-error 计数与计算样式，别信文本抽取。另：诊断用过的 pandoc 输入捕获（monkeypatch `_run_pandoc` 存盘）会随 sanitizer 演进过期——sanitizer 变更后必须重新捕获，旧输入复跑会在已修复处报错。
-- **兄弟块配对形状（双语源复制整个环境进 zh 环境时）**：EN 块级 div 含嵌套子 div（pandoc 的 `algorithm>algorithmic`）+ 相邻 div.zh 是**兄弟**而非内层（双语源把整个 algorithm 环境复制进 `\begin{zh}` 的产物）——`_PAIR_RE` 防回溯捕获止于内层 `</div>`、`_WRAP_PAIR_RE` 只认 div.zh 在外层内部，兄弟形状无人认领 → ZH 副本恒显（ChordEdit 中英错乱事故）。assemble.py `_SIB_BLOCK_PAIR_RE` 已内置（须先于 `_PAIR_RE`，内层原子捕获同样放行 display 占位符 token）。
-- **zh 环境只含 `\footnotetext` 时产出空 div.zh**：脚注内容走脚注区，zh div 变空盒——空配对噪声须在配对前丢弃（`_EMPTY_ZH_DIV_RE`），否则夹在已配对内容与下一对锚之间永远残留。
-- **注释块 `%\{` 开头、孤立 `}` 结尾的模板文物会让 pandoc 报 `unexpected }`**（Mage-VL 标题区 center 内实况：`%{\normalsize…` 8 行注释 + 忘注释的裸 `}`；TeX 容忍、pandoc 不容忍）。sanitize 已内置 `_neutralize_commented_open_stray_brace`：孤立 `}` 行紧跟的注释行串含行首 `%{` → 该 `}` 注释掉。规则锚定行首 `%{`（整块被注释的组开头），`{\large` + 注释 + `}` 的合法结构不受影响；注释行内**其他位置**的 `{`（如 `% $^{number}$`）不算开启。
+
+**验收纪律**
+
 - **验收「中英错乱」的直接信号是全站裸 `div.zh` 计数**：site.css 的 `lang-en` 只隐藏 `.pair > .zhblock`（及标题/图注 span），裸 div.zh 在**所有**语言模式恒显——每处都是一个未配对中文块。验收命令：`grep -c '<div class="zh">' 各页面`（应为 0；标题/图注的 `span.zh` 不在此列）。同时记得其余页面可能是旧代码的陈旧产物——排查覆盖率前先确认各页构建批次；验收前至少重建受影响论文，全量重建见"最小重建"规则（须用户明确要求）。
-- **手工复刻管线调试时的路径陷阱**：`source/chinese/<ID>` 是**纯中文翻译**，`source/bilingual/<ID>` 才是双语源——手工复刻必须用 discover 出的 PaperSrc.src_dir，别手拼目录名（拿错目录会得出"编译正常"的假阴性，恰好掩盖哨兵类坑位）。probe 二分 compile 失败时 monkeypatch `compile_tikz` 打印 workdir 可保留 xelatex 日志。
-- **含标题（`\paragraph` 等）的 zh 环境 → pandoc 输出 `<section class="zh">` 而非 div.zh**：配对正则全不认 → 整节恒显（GenLIP/Ming-Omni/OceanPile/PixelDiffusion/Show-Harness/Qwen-Audio/HJEPA/HarnessPro/Hi-DiT 共 9 篇 94 处事故）。转换层已内置 `_normalize_zh_sections`（平衡深度改写为 div.zh；footnotes 等其他 section 不动）。**改写产物与下游匹配器必须同步契约**：归一化产物带 id（`<div id="…" class="zh">`），下游配对正则不得硬编码字面 `<div class="zh">`——assemble.py 统一用属性容忍的 `_ZH_OPEN`（`\bclass="zh"` 锚定，不会误配 zhblock）。验收加查 `<section[^>]*class="zh"` 残留=0。
-- **多段块序列配对缺失（UATD Background 实况）**：`_PAIR_RE` 只能锚最后一个 EN 块 → 前面段落裸露恒显，ZH 整体吞进 p.zhblock 会产出 **p 嵌套（非法 HTML）**——浏览器隐式闭合把内层段落拆出语言容器、全模式可见。assemble.py `_bulk_pair_sub`（线性标签扫描）：EN 块序列（p/h4-h6 混合）+ div.zh 内块序列，等量同型逐段 1:1（标题对包 enz/zhblock div——pair 的 h4 子级没有语言隐藏规则）；不等量/型别错位打包 div.enz+div.zhblock。验收加查 p 嵌套（`<p class="zhblock"><p>`）=0。
-- **配对类测试必须用 pandoc 真实换行布局**：紧凑单行字符串能配、元素间带 `\n` 的真实输出配不上（`<div class="zh">` 开标签后的换行曾是块序列正则的盲区，UATD 二次事故）。手写测试样例一律按 pandoc 实际输出换行排版。
-- **正则回溯灾难三连（Attention-Residuals 单页挂 70 分钟、Qwen-VLA 30 分钟）**：(a) `(?:TOKEN|(?!</p>).)` 的 token 分支与通配点重叠——懒惰回溯时每处 math 占位符两条路径；(b) `(\s*X\s*)+` 边界空白二义；(c) **p+h4 交替序列**是最大指数源（纯 p 序列线性、含 h4 交替爆炸）；「整体失配」的输入（无 zh div 的 zh-only 页，每段起点全量失败回溯）是温床。**出路是线性标签扫描（`_bulk_pair_sub`），不要继续调正则**——每次"修复"只挪走一个指数源。挂死类缺陷不会在功能测试露头：**性能回归必须进套件**（构造含占位符段落 × 无配对目标的输入，断言秒级完成；RED 阶段会真挂死，用子进程 timeout 强杀守卫跑 RED）。
-- **h4-h6 段落级标题（`\paragraph` 惯用法）也要双语**：无 zen 包裹时 zh 模式 EN 半截恒显、en 模式 span.zh 恒显（ChordEdit h4 实况）。make_toc 内 `_wrap_h46` 已内置（不进目录、不编号）。
-- **通用行内显隐规则**：正文/标题/表格内未配对的 `span.zh`/`span.zen` 曾全模式恒显（Ming-Omni/MiTA 行内 zh 残段）。site.css 已内置 `body.lang-en span.zh` / `body.lang-zh span.zen` 通用隐藏（双语模式都显示）。
-- **混语言脚注区（MAF/MiTA/GlobalWorkspace）**：脚注 li 级 EN/CJK 交错、fn 锚点 id 必须保留——li 级语言分类 fzh/fzen（启发式：CJK>10 字 / EN 词组≥8；已有 class 不动），site.css 按模式隐藏整条。普通列表 li 不受影响（只认 id="fnN"）。
+- **落单定理扫描的两类假象**：(a) 定理 div 直接子级是完整 `div.pair`（双语源以内联 `@@ZHSPLIT@@` 把中文副本写进定理段 → 行内配对把 pair 放进定理 div **内部**）是功能正确形状，扫描须接受"pair 父级"，只报既非 pair 子级、又无 pair 子级的定理 div；(b) KaTeX 渲染产物内嵌 `<annotation encoding="application/x-tex">` 原始 TeX，tag-strip 纯文本 dump 会把它暴露成"裸 LaTeX 泄漏"假象——判断公式泄漏看 katex-error 计数与计算样式，别信文本抽取。另：诊断用过的 pandoc 输入捕获（monkeypatch `_run_pandoc` 存盘）会随 sanitizer 演进过期——sanitizer 变更后必须重新捕获，旧输入复跑会在已修复处报错。
 - **验收扫描的两条纪律**：(a) 自定义 HTML 扫描器**必须保留非目标标签**——曾在跳过 pair 子树时把其余标签一并剥掉，后续 `<p>` finditer 永远 0 匹配，整轮"全站通过"是假绿；(b) 静态扫描只是廉价预滤，**浏览器渲染扫描（TreeWalker + computed style）是权威**。扫描判读：lang=zh 纯中文页（seg disabled）的 EN 模式命中全是假阳性；参考文献 `<ol class="refs">` 是 `sec-refs` h2 的**兄弟**而非子级（按祖先排除会漏）；表格单元格/未翻译图注/附录 prompt 模板属内容层缺口，不是机制错乱。
+- **手工复刻管线调试时的路径陷阱**：`source/chinese/<ID>` 是**纯中文翻译**，`source/bilingual/<ID>` 才是双语源——手工复刻必须用 discover 出的 PaperSrc.src_dir，别手拼目录名（拿错目录会得出"编译正常"的假阴性，恰好掩盖哨兵类坑位）。probe 二分 compile 失败时 monkeypatch `compile_tikz` 打印 workdir 可保留 xelatex 日志。
+- ego-browser 验证必须在重建后重新 goto：旧 page 是陈旧 DOM，会产生假阴性。ego-browser CLI 挂起时不要反复重试，改用静态 DOM 检查并向用户说明。脚本文件方式（`ego-browser … script.js`）在本机不可用，改用 `-e "$(cat 文件)"` 传整段脚本。
 - 全量 pytest 约 15-17 分钟（含多次 xelatex 编译）；逐文件/逐用例跑则秒级到分钟级，改哪层先跑哪层的文件。
 
 ---
