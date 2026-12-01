@@ -145,6 +145,10 @@ def merge(en_path, cn_path, out_path, cfg):
                           "%% ---- end ----" % (cfg.cn_color, cfg.cn_font,
                                                 cfg.cn_color, cfg.cn_font,
                                                 cfg.cn_color, cfg.cn_mono_font))
+    # \newgeometry needs the geometry package; classes like ieeeconf do not
+    # load it, so ensure it is available before margin override at begin{document}.
+    if cfg.margin and "\\usepackage{geometry}" not in preamble_text:
+        preamble_text += "\n% injected: geometry needed for \\newgeometry\n\\usepackage{geometry}\n"
 
     out = []
     out.append(preamble_text)
@@ -152,9 +156,14 @@ def merge(en_path, cn_path, out_path, cfg):
     if cfg.en_font:
         out.append("\\setmainfont{%s}" % cfg.en_font)
     if cfg.heading_font:
-        out.append("\\usepackage{sectsty}")
         out.append("\\newfontfamily\\headingfont{%s}" % cfg.heading_font)
-        out.append("\\allsectionsfont{\\headingfont}")
+        # sectsty is incompatible with classes that redefine their own section
+        # macros (ieeeconf/IEEEtran): skip it so compilation does not abort.
+        cls_m = re.search(r"\\documentclass(?:\[[^\]]*\])?\{([^}]+)\}", cn_text)
+        cls_name = (cls_m.group(1) if cls_m else "").strip().lower()
+        if cls_name not in ("ieeeconf", "ieeetran"):
+            out.append("\\usepackage{sectsty}")
+            out.append("\\allsectionsfont{\\headingfont}")
     # Paragraph-level headings: if the source writes \\paragraph{...} as its
     # own line/paragraph (heading followed by a blank line before body text),
     # render it as a block heading so the bilingual heading (EN \\newline CN)
@@ -204,8 +213,20 @@ def merge(en_path, cn_path, out_path, cfg):
                    % cfg.margin)
     out.append("")
 
+    pending_cn_head = None
     for eb, cb in zip(en[1:], cn[1:]):
         kind = eb[0]
+        # Flush a pending run-in paragraph CN heading when the next block is
+        # not a plain paragraph (e.g. a figure right after the heading), so
+        # the CN heading is never lost.
+        if pending_cn_head and kind not in ("para", "maketitle",
+                                            "begin{document}", "title"):
+            pcmd, pc_arg = pending_cn_head
+            pending_cn_head = None
+            out.append("\\begin{zh}")
+            out.append("%s{%s}" % (pcmd, pc_arg))
+            out.append("\\end{zh}")
+            out.append("")
         if kind in ("maketitle", "begin{document}", "title"):
             continue
         if kind == "env:abstract":
@@ -228,8 +249,20 @@ def merge(en_path, cn_path, out_path, cfg):
                 if el.startswith(cmd):
                     e_arg, rest = find_command_arg(el.strip(), cmd)
                     c_arg, _ = find_command_arg(cl.strip(), cmd)
-                    out.append("%s{%s\\newline \\texorpdfstring{\\zhstyle}{}%s}%s"
-                               % (cmd, fix_en_legacy(e_arg), c_arg, rest))
+                    if cmd in ("\\paragraph", "\\subparagraph"):
+                        # Run-in pending form: EN heading hugs the EN body
+                        # (same line or next line, LaTeX run-in joins them);
+                        # the CN heading is carried over and prepended to the
+                        # beginning of the next zh body block. Never emit
+                        # \paragraph{EN\newline CN} here: with the default
+                        # run-in \paragraph rendering the CN heading would be
+                        # glued in front of the EN body text.
+                        out.append("%s{%s}%s"
+                                   % (cmd, fix_en_legacy(e_arg), rest))
+                        pending_cn_head = (cmd, c_arg)
+                    else:
+                        out.append("%s{%s\\newline \\texorpdfstring{\\zhstyle}{}%s}%s"
+                                   % (cmd, fix_en_legacy(e_arg), c_arg, rest))
                     break
             out.append("")
         elif kind == "para":
@@ -238,6 +271,10 @@ def merge(en_path, cn_path, out_path, cfg):
                 out.append("\\maketitle")
                 out.append("")
                 continue
+            if pending_cn_head:
+                pcmd, pc_arg = pending_cn_head
+                pending_cn_head = None
+                ct = "%s{%s} %s" % (pcmd, pc_arg, ct.lstrip())
             if et.strip() == ct.strip():
                 out.append(et.strip())
                 out.append("")
@@ -292,27 +329,54 @@ def merge(en_path, cn_path, out_path, cfg):
                           for l in elines]
             out.append("\n".join(elines))
             out.append("")
-        elif kind == "env:itemize":
+        elif kind in ("env:itemize", "env:enumerate"):
+            envname = kind[4:]
             ei = [l for l in eb[1] if l.strip().startswith("\\item")]
             ci = [l for l in cb[1] if l.strip().startswith("\\item")]
-            assert len(ei) == len(ci), "itemize item counts differ"
-            out.append("\\begin{itemize}")
-            for e, c in zip(ei, ci):
-                out.append("    \\item %s" % e.strip()[len("\\item"):].strip())
-                out.append("    \\item \\begin{zh}%s\\end{zh}"
-                           % c.strip()[len("\\item"):].strip())
-            out.append("\\end{itemize}")
-            out.append("")
-        elif kind == "env:enumerate":
-            ei = [l for l in eb[1] if l.strip().startswith("\\item")]
-            ci = [l for l in cb[1] if l.strip().startswith("\\item")]
-            assert len(ei) == len(ci), "enumerate item counts differ"
-            out.append("\\begin{enumerate}")
-            for e, c in zip(ei, ci):
-                out.append("    \\item %s" % e.strip()[len("\\item"):].strip())
-                out.append("    \\item \\begin{zh}%s\\end{zh}"
-                           % c.strip()[len("\\item"):].strip())
-            out.append("\\end{enumerate}")
+            assert len(ei) == len(ci), "%s item counts differ" % envname
+            # simple lists = single-line items, no nested environments: safe
+            # to interleave EN/CN items. Complex lists (nested enumerate inside
+            # itemize, multi-line item bodies) would lose content if flattened,
+            # so fall back to whole EN block + whole zh-wrapped CN block.
+            body_lines = [l for l in eb[1][1:-1] if l.strip()]
+            simple = (len(eb[1]) >= 2
+                      and all(l.strip().startswith("\\item") for l in body_lines)
+                      and not any(l.strip().startswith(("\\begin{", "\\end{"))
+                                  for l in body_lines))
+            if simple:
+                out.append("\\begin{%s}" % envname)
+                for e, c in zip(ei, ci):
+                    out.append("    \\item %s" % e.strip()[len("\\item"):].strip())
+                    out.append("    \\item \\begin{zh}%s\\end{zh}"
+                               % c.strip()[len("\\item"):].strip())
+                out.append("\\end{%s}" % envname)
+                out.append("")
+            else:
+                out.append("\n".join(eb[1]))
+                out.append("")
+                out.append("\\begin{zh}")
+                out.append("\n".join(cb[1]))
+                out.append("\\end{zh}")
+                out.append("")
+        elif kind in ("env:algorithm", "env:algorithm*"):
+            # algorithms: keep the English pseudocode body once, but merge the
+            # \caption bilingually (same pairing rule as figures/tables)
+            elines = fold_multiline_captions(list(eb[1]))
+            cbl = fold_multiline_captions(list(cb[1]))
+            for k, l in enumerate(elines):
+                if l.strip().startswith("\\caption{"):
+                    cap_arg, _ = find_command_arg(l.strip(), "\\caption")
+                    label, e_cap = extract_label(cap_arg)
+                    cl = next((x for x in cbl if x.strip().startswith("\\caption{")),
+                              None)
+                    c_cap2 = ""
+                    if cl is not None:
+                        c_cap, _ = find_command_arg(cl.strip(), "\\caption")
+                        _, c_cap2 = extract_label(c_cap)
+                    elines[k] = "\\caption{%s%s}" % (label,
+                                                     merged_caption(e_cap, c_cap2))
+                    break
+            out.append("\n".join(elines))
             out.append("")
         elif kind.startswith("env:") and kind[4:] in MATH_ENVS:
             # display math is identical in both languages: keep English once
@@ -333,7 +397,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("en_main", help="English main.tex path (source/)")
-    ap.add_argument("cn_main", help="Chinese main.tex path (source-cn/)")
+    ap.add_argument("cn_main", help="Chinese main.tex path (source/chinese/<ID>/)")
     ap.add_argument("--out", default="merged-bilingual-main.tex")
     ap.add_argument("--cn-font", default="PingFang SC")
     ap.add_argument("--cn-mono-font", default="PingFang SC")

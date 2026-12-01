@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Merge the English LaTeX source (source/) and its in-place Chinese translation
-(source-cn/) into a single bilingual main.tex: for each top-level content unit
+(source/chinese/) into a single bilingual main.tex (source/bilingual/): for each top-level content unit
 (paragraph, heading, figure, list...) the English text comes first, the Chinese
 text right after it, interleaved until the end of the paper.
 
@@ -508,7 +508,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("en_main", help="English main.tex path (source/)")
-    ap.add_argument("cn_main", help="Chinese main.tex path (source-cn/)")
+    ap.add_argument("cn_main", help="Chinese main.tex path (source/chinese/<ID>/)")
     ap.add_argument("--out", default="merged-main.tex")
     ap.add_argument("--cn-font", default="PingFang SC")
     ap.add_argument("--cn-mono-font", default="Arial Unicode MS")

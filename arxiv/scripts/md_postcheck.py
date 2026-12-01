@@ -390,7 +390,7 @@ def main():
     parser.add_argument("markdown_file", help="待检查的 Markdown 文件路径")
     parser.add_argument(
         "--source-dir", default=None,
-        help="source-cn 源码目录（用于解析图片相对路径）"
+        help="chinese 层源码目录 source/chinese/<ID>（用于解析图片相对路径）"
     )
     parser.add_argument(
         "--figures-dir", default=None,
