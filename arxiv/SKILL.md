@@ -1,6 +1,6 @@
 ---
 name: arxiv
-description: 下载、翻译、分析 arXiv 论文，构建本地论文资料库。技能按两层五能力组织。内容层：C1 入库（arXiv 源码包 → source/english/<ID>/）、C2 翻译（基于 source/english 原始 LaTeX 源码做保留原始格式的原地中文翻译 → source/chinese/<ID>/）、C3 双语合并（english + chinese 按内容单元先英后中逐段交替合并 → source/bilingual/<ID>/）。发布层：R1 生成 Markdown（chinese → translation/<ID>.md）、R2 编译 PDF（english/chinese/bilingual 三种源统一用 latexmk+XeLaTeX 编译，中文 PDF 采用适合屏幕阅读的字体与行距优化，产物复制到 translation/）、R3 双语 HTML（bilingual → site/ 零依赖双语网页，自包含单页 + 书架站点）。用户按目标产物说话，按依赖链自动补全缺失前置层。
+description: 下载、翻译、分析 arXiv 论文，构建本地论文资料库。技能按两层五能力组织。内容层：C1 入库（arXiv 源码包 → source/english/<ID>/）、C2 翻译（基于 source/english 原始 LaTeX 源码做保留原始格式的原地中文翻译 → source/chinese/<ID>/）、C3 双语合并（english + chinese 按内容单元先英后中逐段交替合并 → source/bilingual/<ID>/）。发布层：R1 生成 Markdown（chinese → release/<ID>.md）、R2 编译 PDF（english/chinese/bilingual 三种源统一用 latexmk+XeLaTeX 编译，中文 PDF 采用适合屏幕阅读的字体与行距优化，产物复制到 release/）、R3 双语 HTML（bilingual → site/ 零依赖双语网页，自包含单页 + 书架站点）。用户按目标产物说话，按依赖链自动补全缺失前置层。
 ---
 
 # arXiv 论文技能（两层五能力）
@@ -15,7 +15,7 @@ description: 下载、翻译、分析 arXiv 论文，构建本地论文资料库
 │   ├── english/<arXiv编号>-<技术简称>/        # C1 英文原版 LaTeX 源码
 │   ├── chinese/<arXiv编号>-<技术简称>/        # C2 中文翻译 LaTeX 源码（与 english 同名同结构）
 │   └── bilingual/<arXiv编号>-<技术简称>/      # C3 双语合并 LaTeX 工程（\begin{zh} + \zhstyle）
-├── translation/                             # 发布层产物
+├── release/                             # 发布层产物
 │   ├── <arXiv编号>-<技术简称>.md             # R1 单篇完整 Markdown 译文
 │   ├── <arXiv编号>-<技术简称>.pdf            # R2 中文 PDF（与 Markdown 同名同目录）
 │   └── <arXiv编号>-<技术简称>-bilingual.pdf  # R2 双语对照 PDF
@@ -32,8 +32,8 @@ description: 下载、翻译、分析 arXiv 论文，构建本地论文资料库
 - **英文源码目录**: `source/english/2606.02800-ExampleName/`
 - **中文源码目录**: `source/chinese/2606.02800-ExampleName/`
 - **双语工程目录**: `source/bilingual/2606.02800-ExampleName/`
-- **Markdown 文件**: `translation/2606.02800-ExampleName.md`
-- **PDF 文件**: `translation/2606.02800-ExampleName.pdf`（中文）与 `translation/2606.02800-ExampleName-bilingual.pdf`（双语），与 Markdown 文件同名同目录
+- **Markdown 文件**: `release/2606.02800-ExampleName.md`
+- **PDF 文件**: `release/2606.02800-ExampleName.pdf`（中文）与 `release/2606.02800-ExampleName-bilingual.pdf`（双语），与 Markdown 文件同名同目录
 
 ---
 
@@ -53,8 +53,8 @@ description: 下载、翻译、分析 arXiv 论文，构建本地论文资料库
 
 | 能力 | 方向 | 门禁要点 |
 |------|------|----------|
-| R1 生成 Markdown | `source/chinese/<ID>/` → `translation/<ID>.md` | 忠实逐段（禁止摘要化）+ `md_postcheck.py` 无 ERROR |
-| R2 编译 PDF | `english`/`chinese`/`bilingual` 任一层 → PDF | latexmk 退出码 0 + 日志扫 + 渲染抽查；中文/双语产物复制到 `translation/` |
+| R1 生成 Markdown | `source/chinese/<ID>/` → `release/<ID>.md` | 忠实逐段（禁止摘要化）+ `md_postcheck.py` 无 ERROR |
+| R2 编译 PDF | `english`/`chinese`/`bilingual` 任一层 → PDF | latexmk 退出码 0 + 日志扫 + 渲染抽查；中文/双语产物复制到 `release/` |
 | R3 双语 HTML | `source/bilingual/<ID>/`（回退 chinese）→ `site/` | 测试套件 + 产物静态检查 + 浏览器三态验证 |
 
 ### 依赖链与自动补全
@@ -75,7 +75,7 @@ C1 入库 ──→ C2 翻译 ──→ C3 双语合并 ──┬─→ R3 双�
 ### 术语约定（用户话术 → 目标产物）
 
 - 用户说"翻译""完整翻译""全文翻译""翻译第 X 章"时，目标产物是 **C2 翻译**（`source/chinese/<ID>/`）；缺 C1 先入库。
-- 用户说"生成 Markdown""导出 Markdown""生成 translation 文档"时，执行 **R1：生成 Markdown**（读取 `source/chinese/<ID>/`）；缺 C2 先翻译。
+- 用户说"生成 Markdown""导出 Markdown""生成 release 译文文档"时，执行 **R1：生成 Markdown**（读取 `source/chinese/<ID>/`）；缺 C2 先翻译。
 - 用户说"编译 PDF""生成 PDF""重新编译""渲染 PDF"时，执行 **R2：编译 PDF**；按用户指定层选源码，未指定时中文翻译任务后默认 `source/chinese/`。
 - 用户说"输出双语 PDF""中英双语""英中对照""先英后中逐段交替"时，目标产物是 **R2 双语 PDF**：先 C3 合并（产出 `source/bilingual/<ID>/`）再 R2 编译。
 - 用户说"输出双语 HTML""生成双语网页""单页双语 HTML""双语网页版"时，目标产物是 **R3：双语 HTML**；缺 C3 先合并（若此前做过双语 PDF，`source/bilingual/<ID>/` 已存在，可直接 R3）。
@@ -106,7 +106,7 @@ C1 入库 ──→ C2 翻译 ──→ C3 双语合并 ──┬─→ R3 双�
 
 - 中文 LaTeX 源码必须保存到 `source/chinese/<arXiv编号>-<技术简称>/`。
 - `source/chinese/<paper>/` 必须与 `source/english/<paper>/` 保持同名子目录和主要文件结构。
-- 默认不在翻译阶段写 `translation/<paper>.md`；除非用户同时要求生成 Markdown。
+- 默认不在翻译阶段写 `release/<paper>.md`；除非用户同时要求生成 Markdown。
 
 #### 原地翻译原则
 
@@ -139,7 +139,7 @@ C1 入库 ──→ C2 翻译 ──→ C3 双语合并 ──┬─→ R3 双�
 
 #### 翻译后的衔接
 
-翻译完成后，如用户同时要求编译，转入 **R2：编译 PDF**（中文 PDF 优先从 `source/chinese/<paper>/` 编译，验证后复制到 `translation/`）。没有 TeX 引擎时只产出可编译源码并明确报告。
+翻译完成后，如用户同时要求编译，转入 **R2：编译 PDF**（中文 PDF 优先从 `source/chinese/<paper>/` 编译，验证后复制到 `release/`）。没有 TeX 引擎时只产出可编译源码并明确报告。
 
 ### C3 双语合并（source/english + source/chinese → source/bilingual）
 
@@ -154,7 +154,7 @@ C1 入库 ──→ C2 翻译 ──→ C3 双语合并 ──┬─→ R3 双�
 #### 输出位置
 
 - 合并工程：`source/bilingual/<arXiv编号>-<技术简称>/`（独立目录，不污染 `english` 与 `chinese` 两层）。
-- 最终 PDF 属 R2：`translation/<arXiv编号>-<技术简称>-bilingual.pdf`（与纯中文版并列，不覆盖任何现有文件）。
+- 最终 PDF 属 R2：`release/<arXiv编号>-<技术简称>-bilingual.pdf`（与纯中文版并列，不覆盖任何现有文件）。
 - 工程内写 `00README.json`，compiler 标为 `xelatex`。
 
 #### 合并流程
@@ -249,7 +249,7 @@ python3 scripts/merge_bilingual_artifacts.py \
 
 ## 发布层
 
-### R1 生成 Markdown（source/chinese → translation）
+### R1 生成 Markdown（source/chinese → release）
 
 #### 前提
 - 中文源码已存在于 `source/chinese/<arXiv编号>-<技术简称>/` 目录中。
@@ -269,7 +269,7 @@ python3 scripts/merge_bilingual_artifacts.py \
 - 算法保留输入、输出、初始化、每一步操作和注释；不得改写为高层步骤摘要。
 - 如果受上下文、时间或源文件缺失限制而无法完成，明确报告"部分 Markdown"，不得声称完整 Markdown 已经生成。
 
-"覆盖了主要观点"不等于"完成了 Markdown 译文"。Markdown 文件与分析文件必须隔离：`translation/` 保存忠实 Markdown 译文，压缩、重组、评分和批判只写入 `summary/`。
+"覆盖了主要观点"不等于"完成了 Markdown 译文"。Markdown 文件与分析文件必须隔离：`release/` 保存忠实 Markdown 译文，压缩、重组、评分和批判只写入 `summary/`。
 
 #### 生成 Markdown 前建立覆盖清单
 
@@ -547,7 +547,7 @@ python3 <skill_dir>/scripts/md_postcheck.py <markdown_file> [--source-dir <chine
   - `source/english/<paper>/<main>.pdf`
   - `source/chinese/<paper>/<main>.pdf`
   - `source/bilingual/<paper>/<main>.pdf`
-- **编译验证通过后，必须将中文 PDF 复制一份到 `translation/<arXiv编号>-<技术简称>.pdf`、双语 PDF 复制到 `translation/<arXiv编号>-<技术简称>-bilingual.pdf`**，与同名的 Markdown 译文保持一致。英文原版 PDF 留在 `source/english/<paper>/` 即可。
+- **编译验证通过后，必须将中文 PDF 复制一份到 `release/<arXiv编号>-<技术简称>.pdf`、双语 PDF 复制到 `release/<arXiv编号>-<技术简称>-bilingual.pdf`**，与同名的 Markdown 译文保持一致。英文原版 PDF 留在 `source/english/<paper>/` 即可。
 - 不要把 `.aux`、`.log`、`.out`、`.bbl`、`.blg`、`.fls`、`.fdb_latexmk` 等 LaTeX 中间产物作为交付内容；如果仓库需要保持清洁，完成验证后可清理中间产物，但不要删除源码、图片、bib、bst、cls 或最终 PDF。
 
 #### 编译命令
@@ -622,7 +622,7 @@ latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
 
 - 退出码 0；日志无 `^!`、`LaTeX Error`、`Float too large`、`fontspec Error`。
 - `pdfinfo` 确认页数与纸张；渲染抽查首页、正文方法页、图注页、附录页、参考文献页。
-- 通过后复制 `main.pdf` 到 `translation/<arXiv编号>-<技术简称>-bilingual.pdf`，并清理 `.aux/.log/.out/.fls/.fdb_latexmk` 等中间产物（保留 `main.tex`、`main.bbl`、图片、bib、sty）。
+- 通过后复制 `main.pdf` 到 `release/<arXiv编号>-<技术简称>-bilingual.pdf`，并清理 `.aux/.log/.out/.fls/.fdb_latexmk` 等中间产物（保留 `main.tex`、`main.bbl`、图片、bib、sty）。
 - **像素级边缘扫描（必做）**：`pdftotext -bbox` 只能量化**文字**越界，对矢量图（`\includegraphics` 的 PDF 图）溢出完全失明，文字检查通过不代表矢量图不溢出。必须渲染全部页面做像素检查：页面边缘 25px（100dpi 下约 0.25in，边距 0.7in 内不应有内容）内出现非白像素即溢出。检验方法本身也要先用已知有问题版本验证能检出，再用于验证新版：
 
 ```python
@@ -862,5 +862,5 @@ Markdown 段落数量不要求机械地与源文一模一样，因为中文可�
 
 ### 保存位置
 
-- Markdown 文件保存到 `translation/<arXiv编号>-<技术简称>.md`。注意：该文件必须基于 `source/chinese/<paper>/` 已翻译源码生成；Markdown 图片链接必须直接指向 `../source/english/<paper>/...` 下的原文 PNG 资源。
-- PDF 文件保存到 `translation/<arXiv编号>-<技术简称>.pdf`（中文）与 `translation/<arXiv编号>-<技术简称>-bilingual.pdf`（双语），与 Markdown 文件同名同目录，便于对照查阅。
+- Markdown 文件保存到 `release/<arXiv编号>-<技术简称>.md`。注意：该文件必须基于 `source/chinese/<paper>/` 已翻译源码生成；Markdown 图片链接必须直接指向 `../source/english/<paper>/...` 下的原文 PNG 资源。
+- PDF 文件保存到 `release/<arXiv编号>-<技术简称>.pdf`（中文）与 `release/<arXiv编号>-<技术简称>-bilingual.pdf`（双语），与 Markdown 文件同名同目录，便于对照查阅。
