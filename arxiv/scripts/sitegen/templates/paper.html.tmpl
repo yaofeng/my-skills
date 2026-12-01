@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js" defer></script>
+</head>
+<body class="page-reader __LANG_CLASS__">
+<div class="rrow">
+  <nav class="toc" id="toc">
+    <div class="tt">目录 · Contents</div>
+__TOC__
+  </nav>
+  <div class="rmain"><div class="rmainin">
+    <div class="topbar">
+      <a class="back" href="../../">← 书架</a>
+      <span class="bt">__TITLE_HTML__</span>
+      <div class="seg" id="langseg">__SEG__</div>
+      <button class="aa" id="btnfont">Aa 字体</button>
+    </div>
+    <div class="body" id="article">
+__BODY__
+__REFS_BLOCK__
+    </div>
+  </div></div>
+</div>
+<div class="fontpanel" id="fontpanel">
+  <h4>字体方案</h4>
+  <div class="scheme">
+    <button data-f="a">A · 宋韵书香<br><span style="color:#8895a8">宋体 · Georgia</span></button>
+    <button data-f="b">B · 现代简明<br><span style="color:#8895a8">苹方 · Helvetica</span></button>
+    <button data-f="c">C · Palatino 人文<br><span style="color:#8895a8">宋体 · Palatino</span></button>
+    <button data-f="d">D · 楷体雅致<br><span style="color:#8895a8">楷体 · Optima</span></button>
+  </div>
+  <label>字号 <span id="fsizeval">15px</span></label>
+  <input type="range" id="fsize" min="14" max="22" step="1" value="15">
+  <div class="adv">
+    <label>中文字体</label>
+    <select id="fszh">
+      <option value="">跟随方案</option>
+      <option>PingFang SC</option><option>Songti SC</option><option>Kaiti SC</option>
+    </select>
+    <label>西文字体</label>
+    <select id="fsen">
+      <option value="">跟随方案</option>
+      <option>Georgia</option><option>Helvetica Neue</option><option>Palatino</option><option>Optima</option>
+    </select>
+    <label>数字字体</label>
+    <select id="fsnum">
+      <option value="">跟随西文</option>
+      <option>Georgia</option><option>Helvetica Neue</option><option>Palatino</option><option>Optima</option><option>Menlo</option>
+    </select>
+  </div>
+</div>
+</body>
+</html>

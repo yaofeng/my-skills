@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+__KATEX_CSS__
+</style>
+<style>
+__CSS__
+</style>
+<style>
+/* ===== 单页增量：固定目录 / 布局切换 / 引用悬浮 ===== */
+.rrow { gap: 18px; padding: 16px 12px 0; }
+/* 顶栏卡片化：与目录卡片一致的圆角边框 */
+.topbar {
+  position: sticky; top: 8px; z-index: 5;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(20, 30, 60, 0.05); margin-bottom: 14px;
+}
+.toc {
+  position: sticky; top: 12px; align-self: flex-start;
+  max-height: calc(100vh - 28px); overflow-y: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(20, 30, 60, 0.05);
+  padding: 14px 12px 16px;
+}
+.toc::-webkit-scrollbar { width: 6px; }
+.toc::-webkit-scrollbar-thumb { background: #d5dbe6; border-radius: 3px; }
+.toc .tt { font-weight: 600; color: var(--muted); }
+
+.page-reader { transition: max-width 0.2s ease; }
+.page-reader.layout-wide { max-width: 1560px; }
+.page-reader.layout-wide .rmainin { max-width: 1360px; }
+/* 图片宽度自适应容器：宽屏下随正文变宽 */
+.body figure.paperfig img, .body .imgzoom, .body img { max-width: 100%; height: auto; }
+
+.panelrow { display: flex; gap: 6px; margin: 10px 0 4px; }
+.panelrow button { flex: 1; padding: 6px 0; font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
+.panelrow button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.citetip { position: fixed; z-index: 9999; max-width: 440px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(15,25,55,.18); padding: 10px 13px; font-size: 12.5px; line-height: 1.6; color: var(--ink); pointer-events: none; display: none; }
+.citetip .ctnum { color: var(--accent); font-weight: 700; margin-right: 6px; }
+</style>
+</head>
+<body class="page-reader __LANG_CLASS__">
+<div class="rrow">
+  <nav class="toc" id="toc">
+    <div class="tt">目录 · Contents</div>
+__TOC__
+  </nav>
+  <div class="rmain"><div class="rmainin">
+    <div class="topbar">
+      <span class="bt">__TITLE_HTML__</span>
+      <div class="seg" id="langseg">__SEG__</div>
+      <button class="aa" id="btnfont">Aa 样式</button>
+    </div>
+    <div class="body" id="article">
+__BODY__
+__REFS_BLOCK__
+    </div>
+  </div></div>
+</div>
+<div class="fontpanel" id="fontpanel">
+  <h4>字体方案</h4>
+  <div class="scheme">
+    <button data-f="a">A · 宋韵书香<br><span style="color:#8895a8">宋体 · Georgia</span></button>
+    <button data-f="b">B · 现代简明<br><span style="color:#8895a8">苹方 · Helvetica</span></button>
+    <button data-f="c">C · Palatino 人文<br><span style="color:#8895a8">宋体 · Palatino</span></button>
+    <button data-f="d">D · 楷体雅致<br><span style="color:#8895a8">楷体 · Optima</span></button>
+  </div>
+  <label>字号 <span id="fsizeval">15px</span></label>
+  <input type="range" id="fsize" min="14" max="22" step="1" value="15">
+  <h4>布局</h4>
+  <div class="panelrow" id="layoutrow">
+    <button data-l="std" class="on">标准</button>
+    <button data-l="wide">宽屏</button>
+  </div>
+  <div class="adv">
+    <label>中文字体</label>
+    <select id="fszh">
+      <option value="">跟随方案</option>
+      <option>PingFang SC</option><option>Songti SC</option><option>Kaiti SC</option>
+    </select>
+    <label>西文字体</label>
+    <select id="fsen">
+      <option value="">跟随方案</option>
+      <option>Georgia</option><option>Helvetica Neue</option><option>Palatino</option><option>Optima</option>
+    </select>
+    <label>数字字体</label>
+    <select id="fsnum">
+      <option value="">跟随西文</option>
+      <option>Georgia</option><option>Helvetica Neue</option><option>Palatino</option><option>Optima</option><option>Menlo</option>
+    </select>
+  </div>
+</div>
+<div class="citetip" id="citetip"></div>
+<script>
+__JS__
+(function () {
+  "use strict";
+  /* —— 布局切换（标准/宽屏），与字体配置同 localStorage 持久化 —— */
+  var LAYOUT_KEY = "site-layout";
+  function applyLayout(mode) {
+    try { if (window.localStorage) window.localStorage.setItem(LAYOUT_KEY, mode); } catch (e) {}
+    document.body.classList.toggle("layout-wide", mode === "wide");
+    var row = document.getElementById("layoutrow");
+    if (row) Array.prototype.forEach.call(row.querySelectorAll("[data-l]"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-l") === mode);
+    });
+  }
+  var layoutRow = document.getElementById("layoutrow");
+  if (layoutRow) {
+    layoutRow.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-l]");
+      if (b) applyLayout(b.getAttribute("data-l"));
+    });
+    var saved = "std";
+    try { saved = (window.localStorage && window.localStorage.getItem(LAYOUT_KEY)) || "std"; } catch (e) {}
+    applyLayout(saved);
+  }
+
+  /* —— 引用：悬浮提示 + 单击浮窗显示完整条目（不跳转文末） —— */
+  var tip = document.getElementById("citetip");
+  var article = document.getElementById("article");
+  var tipState = { locked: false, anchor: null };
+  function hideTip() {
+    if (!tip) return;
+    tip.style.display = "none";
+    tipState.locked = false;
+    tipState.anchor = null;
+  }
+  function showTip(a, lock) {
+    if (!tip) return;
+    var key = (a.getAttribute("href") || "").replace(/^#bib-/, "");
+    var li = key && document.getElementById("bib-" + key);
+    if (!li) return;
+    tip.innerHTML = '<span class="ctnum">' + (a.textContent || "").trim() + "</span>" + li.innerHTML;
+    tip.style.display = "block";
+    tip.style.maxHeight = Math.round(window.innerHeight * 0.55) + "px";
+    tip.style.overflowY = "auto";
+    var r = a.getBoundingClientRect();
+    var tw = tip.getBoundingClientRect().width || 380;
+    var th = tip.getBoundingClientRect().height || 80;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
+    var top = r.top - th - 10;
+    if (top < 8) top = Math.min(r.bottom + 10, window.innerHeight - th - 8);
+    tip.style.left = Math.max(8, left) + "px";
+    tip.style.top = Math.max(8, top) + "px";
+    tipState.locked = !!lock;
+    tipState.anchor = lock ? a : null;
+  }
+  if (tip && article) {
+    article.addEventListener("mouseover", function (e) {
+      if (tipState.locked) return;
+      var a = e.target.closest && e.target.closest("a.cite");
+      if (a) showTip(a, false);
+    });
+    article.addEventListener("mouseout", function (e) {
+      if (tipState.locked) return;
+      if (e.target.closest && e.target.closest("a.cite")) hideTip();
+    });
+    // 单击：固定显示完整浮窗（不跳转参考文献），再单击同一条或空白处关闭
+    article.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a.cite");
+      if (!a) return;
+      e.preventDefault();
+      if (tipState.locked && tipState.anchor === a) hideTip();
+      else showTip(a, true);
+    });
+    document.addEventListener("click", function (e) {
+      if (!tipState.locked) return;
+      if (e.target.closest && (e.target.closest("a.cite") || e.target.closest("#citetip"))) return;
+      hideTip();
+    });
+    window.addEventListener("scroll", function () { if (!tipState.locked) hideTip(); }, { passive: true });
+  }
+})();
+</script>
+</body>
+</html>

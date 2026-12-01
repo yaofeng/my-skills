@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>论文书架 · Bilingual Paper Shelf</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body class="page-shelf">
+<header class="shelf-head">
+  <h1>论文书架</h1>
+  <p class="sub">双语论文阅读室 · 点击书封进入阅读</p>
+</header>
+<div class="toolbar" id="toolbar">
+  <div class="searchbox">🔍<input id="q" type="text" placeholder="搜索标题 / arXiv 号…"><span class="kbd">/</span></div>
+  <div class="chips" id="langchips">
+    <div class="chip on" data-lang="all">全部</div>
+    <div class="chip" data-lang="bi">双语</div>
+    <div class="chip" data-lang="cn">仅中文</div>
+  </div>
+</div>
+<div class="resultline" id="count"></div>
+<div class="shelf" id="shelf">
+__CARDS__
+</div>
+<div class="empty" id="empty" style="display:none;">没有找到匹配的论文，换个关键词试试</div>
+<script id="paper-data" type="application/json">__PAPER_DATA__</script>
+</body>
+</html>

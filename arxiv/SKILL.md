@@ -91,7 +91,7 @@ C1 入库 ──→ C2 翻译 ──→ C3 双语合并 ──┬─→ R3 双�
 **目标**：把一篇 arXiv 论文的完整 LaTeX 源码包落库到 `source/english/<arXiv编号>-<技术简称>/`。
 
 - 从 `arxiv.org/e-print/<ID>`（或 `export.arxiv.org`）下载源码包并解压到 `source/english/<ID>/`；保留上游文件原始格式与 `00README.json`（记录 compiler 等编译要求）。
-- 在 `source/index.md` 中按名称规范字段建立该论文条目（题目、arXiv 编号、目录、作者、机构、发表时间、关键字、核心贡献、摘要、代码仓库、创建日期）；可使用仓库脚本 `scripts/build_arxiv_index.py` / `rebuild_index_md.py` 维护索引。
+- 在 `source/index.md` 中按名称规范字段建立该论文条目（题目、arXiv 编号、目录、作者、机构、发表时间、关键字、核心贡献、摘要、代码仓库、创建日期）；可使用技能自带脚本 `<skill_dir>/scripts/build_arxiv_index.py` / `<skill_dir>/scripts/rebuild_index_md.py` 维护索引。
 - 门禁：主 tex 可定位（`\documentclass` 所在文件）、index 条目存在、图片/bib/sty 等资源完整。上游文件除非修复构建问题不得改动。
 - 编译原文 PDF 属 R2（直接吃 C1），入库本身不要求编译。
 
@@ -159,10 +159,10 @@ C1 入库 ──→ C2 翻译 ──→ C3 双语合并 ──┬─→ R3 双�
 
 #### 合并流程
 
-优先使用仓库脚本 `scripts/merge_bilingual_artifacts.py`（当前主力实现）：
+优先使用技能自带脚本 `<skill_dir>/scripts/merge_bilingual_artifacts.py`（当前主力实现）：
 
 ```sh
-python3 scripts/merge_bilingual_artifacts.py \
+python3 <skill_dir>/scripts/merge_bilingual_artifacts.py \
   source/english/<paper>/main.tex source/chinese/<paper>/main.tex \
   --out source/bilingual/<paper>/main.tex
 ```
@@ -178,11 +178,11 @@ python3 scripts/merge_bilingual_artifacts.py \
    - `tcolorbox` 类带标题盒子（`*box` 命名惯例的任意自定义盒子环境）标题在 `\begin` 行合并为 `EN | CN`（两行标题会溢出标题条）；`\resizebox{\linewidth}{!}` 改为 `\fitline`（只缩不放）；
    - abstract：英文摘要 + 中文摘要合并进同一环境；
    - zh 环境内剥离 `\label{...}`（英文侧已定义，避免 `Label ... multiply defined`）。
-3. 合并后配套：复制 `.bbl`、图片目录、bib/sty 到双语工程；注入 xeCJK 字体与 `\zhstyle` 样式（见下"默认字体与样式规范"）。同时产出旁证清单 `source/bilingual/<ID>/bilingual-map.json`（`scripts/sitegen/bilingual_audit.py` 的 `write_manifest`：zh 载体单元的 CJK-only key 记录，可 diff、可一致性校验，`tests/test_merge_bilingual.py` 钉住清单与产物一致、重跑字节级幂等）。
+3. 合并后配套：复制 `.bbl`、图片目录、bib/sty 到双语工程；注入 xeCJK 字体与 `\zhstyle` 样式（见下"默认字体与样式规范"）。同时产出旁证清单 `source/bilingual/<ID>/bilingual-map.json`（`scripts/sitegen/bilingual_audit.py` 的 `write_manifest`：zh 载体单元的 CJK-only key 记录，可 diff、可一致性校验，`<skill_dir>/tests/test_merge_bilingual.py` 钉住清单与产物一致、重跑字节级幂等）。
 
-变体脚本 `scripts/merge_bilingual_showlab.py`：面向 showlab 类单栏模板的适配版；论文私有字符串（模型宏取值、机构行、作者注）通过 `--model-name` / `--cn-affiliation` / `--cn-authornote` 参数传入，不得写进脚本。
+变体脚本 `<skill_dir>/scripts/merge_bilingual_showlab.py`：面向 showlab 类单栏模板的适配版；论文私有字符串（模型宏取值、机构行、作者注）通过 `--model-name` / `--cn-affiliation` / `--cn-authornote` 参数传入，不得写进脚本。
 
-早期实现 `merge_bilingual.py` / `merge_bilingual_ext.py` 已废弃删除；多文件工程或含 table/equation 的论文一律用仓库 `merge_bilingual_artifacts.py`（任意环境皆成块，无白名单遗漏）。
+早期实现 `merge_bilingual.py` / `merge_bilingual_ext.py` 已废弃删除；多文件工程或含 table/equation 的论文一律用技能脚本 `<skill_dir>/scripts/merge_bilingual_artifacts.py`（任意环境皆成块，无白名单遗漏）。
 
 **`\paragraph` 的两种原文结构与对应方案（重要）**：① 原文标题与正文**同行**（run-in，如 `\paragraph{Data Format.}We describe the data format...`）→ 挂起方案，保持 "EN 标题+EN 正文" 同行，中文标题与中文正文同行对照，不插中文到 EN 标题与 EN 正文之间；② 原文标题**独立一行**（`\paragraph{Annotation pipeline.}` 换行后接正文，**无论换行后有无空行**）→ 同样使用挂起方案（LaTeX 默认 `\paragraph` 为 run-in，标题换行接正文仍会同行渲染）。**禁止**输出 `\paragraph{EN\newline CN}` 合并式：默认 run-in 渲染下该形态会把中文标题粘到英文正文之前，呈现 "EN 标题\nCN标题 EN正文" 的错误版式。**合并后审计（必做）**：`grep -c 'paragraph{.*\\newline' <双语>/main.tex` 必须为 0；若历史工程存在残留合并式，转换方法：`\paragraph{EN.\newline \texorpdfstring{\zhstyle}{}CN。}` + 空行 + EN 正文 + `\begin{zh}` CN 正文 `\end{zh}` 改写为 `\paragraph{EN.} EN正文` / `\begin{zh}` `\paragraph{CN。} CN正文` `\end{zh}`，改后重编译。
 
@@ -678,14 +678,14 @@ for f in sorted(glob.glob('pg-*.png')):  # pdftoppm -r 100 -png main.pdf pg
 #### 生成命令（在论文仓库根目录）
 
 ```sh
-python3 scripts/build_single_page.py <arXiv编号>-<技术简称>     # 1) 单页自包含 HTML（主交付物）
-python3 scripts/build_site.py --only <arXiv编号>-<技术简称>     # 2) 站内阅读页（书架可进；用户只要单页时可跳过）
-rtk proxy python3 -m pytest tests/ -q                          # 3) 回归测试（TDD 套件）
+python3 <skill_dir>/scripts/build_single_page.py <arXiv编号>-<技术简称>     # 1) 单页自包含 HTML（主交付物）
+python3 <skill_dir>/scripts/build_site.py --only <arXiv编号>-<技术简称>     # 2) 站内阅读页（书架可进；用户只要单页时可跳过）
+rtk proxy python3 -m pytest <skill_dir>/tests/ -q                          # 3) 回归测试（TDD 套件）
 ```
 
 两条构建命令各自独立执行 tikz 编译（同一片段会编译两次，失败警告重复出现属已知行为，非两次不同失败）。
 
-依赖：pandoc、xelatex、pdfcrop、pdftoppm、node（KaTeX 服务端渲染，`scripts/sitegen/node/` 已含 npm 依赖）。
+依赖：pandoc、xelatex、pdfcrop、pdftoppm、node（KaTeX 服务端渲染，`<skill_dir>/scripts/sitegen/node/` 已含 npm 依赖）。
 
 #### 交付契约（页面能力清单，改样式时不得回退）
 
@@ -699,14 +699,14 @@ rtk proxy python3 -m pytest tests/ -q                          # 3) 回归测试
 
 #### 验证
 
-- 构建期双语完整性审计（门禁，方案一）：`build_paper_html` 写页后自动执行 `scripts/sitegen/bilingual_audit.py` 的审计——以双语 main.tex 的 zh 载体（`\begin{zh}` 环境 + `\zhstyle`/@@ZHSPLIT@@ 行内标记，CJK-only sha1 key，宏定义语句剔除、单 token 无参文本宏在引用处展开）与产物 HTML 的 zh 区域做**多重集比对**，丢失/截断/重复/合并 → ValueError → `build_site` 记 [skip]（strict 模式 exit 1）。**fresh 构建出现 [skip] 即为真实丢失**：按审计消息（缺失=管线丢内容 / 多余=HTML 区域无源载体）先定位归一层（审计抽取保真 → preprocess 归一 → merge 产物），修完重跑，不得绕过或弱化门禁；未重建的历史页面沿用旧产物，其失真不视为本次构建问题，判定一律以 fresh 构建为准。
-- 单测：`rtk proxy python3 -m pytest tests/ -q` 全绿（`tests/test_single_page.py` 是单页契约测试）。全量套件含 LaTeX 编译类测试，正常需数分钟；若 10 分钟无输出，用 `rtk proxy python3 -m pytest tests/<单文件> -q` 逐文件定位，不要无限等待。命令必须带 `rtk proxy` 前缀（裸 `python3 -m pytest` 会被 rtk 包装层错误快捷化为 spawn pytest 可执行文件，PATH 无 pytest 即报 No such file or directory）。
+- 构建期双语完整性审计（门禁，方案一）：`build_paper_html` 写页后自动执行 `<skill_dir>/scripts/sitegen/bilingual_audit.py` 的审计——以双语 main.tex 的 zh 载体（`\begin{zh}` 环境 + `\zhstyle`/@@ZHSPLIT@@ 行内标记，CJK-only sha1 key，宏定义语句剔除、单 token 无参文本宏在引用处展开）与产物 HTML 的 zh 区域做**多重集比对**，丢失/截断/重复/合并 → ValueError → `build_site` 记 [skip]（strict 模式 exit 1）。**fresh 构建出现 [skip] 即为真实丢失**：按审计消息（缺失=管线丢内容 / 多余=HTML 区域无源载体）先定位归一层（审计抽取保真 → preprocess 归一 → merge 产物），修完重跑，不得绕过或弱化门禁；未重建的历史页面沿用旧产物，其失真不视为本次构建问题，判定一律以 fresh 构建为准。
+- 单测：`rtk proxy python3 -m pytest <skill_dir>/tests/ -q` 全绿（`<skill_dir>/tests/test_single_page.py` 是单页契约测试）。全量套件含 LaTeX 编译类测试，正常需数分钟；若 10 分钟无输出，用 `rtk proxy python3 -m pytest <skill_dir>/tests/<单文件> -q` 逐文件定位，不要无限等待。命令必须带 `rtk proxy` 前缀（裸 `python3 -m pytest` 会被 rtk 包装层错误快捷化为 spawn pytest 可执行文件，PATH 无 pytest 即报 No such file or directory）。
 - 产物静态检查（命令模板，`<HTML>` 为产物路径）：
 
 ```sh
 # 1) 占位=0：矢量图/插图缺失提示不得残留
 python3 -c "h=open('<HTML>',encoding='utf-8').read(); print(h.count('矢量图未能转换'), h.count('插图缺失'))"
-# 2) html.parser 栈平衡：零未闭合、零错配（参考实现见 tests/test_paper_page.py 的 DOM 断言）
+# 2) html.parser 栈平衡：零未闭合、零错配（参考实现见 <skill_dir>/tests/test_paper_page.py 的 DOM 断言）
 # 3) 宏展开内容存在：抽查正文自定义文本宏，产物中零未展开残留
 #    （\宏名 原样出现即残留）且其展开值存在
 # 4) 哨兵残留=0：__TIKZ__、__FIG__、@@ 不得出现在产物
@@ -718,7 +718,7 @@ python3 -c "h=open('<HTML>',encoding='utf-8').read(); print(h.count('矢量图�
 
 **pandoc 转换与宏提取**
 
-- pandoc 只展开内置与显式提供的宏：自定义宏靠 `scripts/sitegen/texsource.py` 的 `extract_macros` 提取后随 preamble 提供。含 `@` 内部命令的定义（`\def\@fnsymbol` 等）整条跳过，否则独立编译必炸。
+- pandoc 只展开内置与显式提供的宏：自定义宏靠 `<skill_dir>/scripts/sitegen/texsource.py` 的 `extract_macros` 提取后随 preamble 提供。含 `@` 内部命令的定义（`\def\@fnsymbol` 等）整条跳过，否则独立编译必炸。
 - `\newcommand*` 星号形式提取时正则**不能以 `\b` 收尾**（`*` 与 `{` 之间无词边界，回溯后 `m.end()` 落在 `*` 前，语句被截成残缺定义），残缺定义会让 pandoc 解析崩溃、正文宏全部不展开——症状是某类内容整体消失。
 - `\includegraphics[...]` 可选参数内的注释行/空白行会让 pandoc ConvertError：convert.py `_strip_comments_in_graphics_opts` 已内置。
 - pandoc 把 `'` 转义成 `&#39;`，公式送 KaTeX 前必须 `html.unescape`，否则 ParseError 后公式原码裸红显示。
@@ -745,7 +745,7 @@ python3 -c "h=open('<HTML>',encoding='utf-8').read(); print(h.count('矢量图�
 
 **审计门禁（bilingual_audit 契约）**
 
-- 审计抽取器（`bilingual_audit.py`）与装配层（`assemble.py`）的 zh 形状识别约定必须同步改（zhblock/fzh/span.zh 采集面、figcaption 合成「图/表 N：」前缀剥离、目录/顶栏/sec-abs/sec-refs/KaTeX annotation 排除清单等），改动一侧必须连跑 `tests/test_bilingual_audit.py` 与 `tests/test_build_cli.py`。
+- 审计抽取器（`bilingual_audit.py`）与装配层（`assemble.py`）的 zh 形状识别约定必须同步改（zhblock/fzh/span.zh 采集面、figcaption 合成「图/表 N：」前缀剥离、目录/顶栏/sec-abs/sec-refs/KaTeX annotation 排除清单等），改动一侧必须连跑 `<skill_dir>/tests/test_bilingual_audit.py` 与 `<skill_dir>/tests/test_build_cli.py`。
 - 审计门禁只约束**双语层论文**（`paper.bilingual`）：纯中文层论文 src_dir 是 chinese 层、无 zh 载体真值，误审会把整页判多余。
 - 挂起式段落 EN 序列被 display 公式占位符夹断时，zh 侧前导 h4 标题会与正文合并进单一 zhblock → 标题载体缺失 + 正文错配：assemble.py pack 分支已内置 zh_inner 以 h4-h6 开头时拆为同 pair 内两个 zhblock 直接子级（`.pair > .zhblock` CSS 语义保持）。
 - 挂起式段落（zh 环境首部 `\paragraph{CN标题。}正文`）在产物侧是 h4 标题区域 + zhblock 正文两个区域：审计抽取器按 `_ZH_ENV_HEAD_RE` 拆标题/正文两载体镜像该语义（不拆则合并载体缺失+区域多余成对）。
@@ -757,7 +757,7 @@ python3 -c "h=open('<HTML>',encoding='utf-8').read(); print(h.count('矢量图�
 
 **表格与浮动归一（preprocess/sanitize）**
 
-- pandoc 表格脆弱点已在 `scripts/sitegen/preprocess.py` 的 `normalize_float_envs` 统一归一：`threeparttable` 拆壳、`wraptable`→`table[t]`、`multirow`（含 `\multirow{n}*{内容}` 星号后置形态）/`shortstack` 拆包、单元格 `\color{色}{值}` 剥壳（色组会被 pandoc 连格吞掉；裸开关 `{\color{x} …}` 不动）、figure 内含 `\captionsetup{type=table}` 的 minipage→`table[h]`、纯表格 figure 拆壳（防表 caption 被二次提升为 figcaption 双份）。遇到新形状：先看审计 [skip] 消息分清缺失/多余再决定在哪层修。**验收识别法**：页面表格以「A & B」字面或 `&amp;` 文本行出现、caption 消失，即表格环境退化（先对照双语源表格环境逐构造二分：用 pandoc 单独跑隔离的表环境，逐个剥构造看哪个恢复真表）。
+- pandoc 表格脆弱点已在 `<skill_dir>/scripts/sitegen/preprocess.py` 的 `normalize_float_envs` 统一归一：`threeparttable` 拆壳、`wraptable`→`table[t]`、`multirow`（含 `\multirow{n}*{内容}` 星号后置形态）/`shortstack` 拆包、单元格 `\color{色}{值}` 剥壳（色组会被 pandoc 连格吞掉；裸开关 `{\color{x} …}` 不动）、figure 内含 `\captionsetup{type=table}` 的 minipage→`table[h]`、纯表格 figure 拆壳（防表 caption 被二次提升为 figcaption 双份）。遇到新形状：先看审计 [skip] 消息分清缺失/多余再决定在哪层修。**验收识别法**：页面表格以「A & B」字面或 `&amp;` 文本行出现、caption 消失，即表格环境退化（先对照双语源表格环境逐构造二分：用 pandoc 单独跑隔离的表环境，逐个剥构造看哪个恢复真表）。
 - `\setlength{len}{val}` 之后的游离 `{` 包裹组（列间距压缩惯例，超宽基准表常见）会让 pandoc 把整个 table 浮动体**静默丢弃**——数据行与双语 caption 全部消失，页面无任何痕迹。normalize_float_envs 已内置剥组留内容（仅当组内含 tabular 族环境；setlength 本体保留）；测试用 pandoc e2e 断言归一后表与 caption 双双在。
 - **`\twocolumn[…]` 通栏 teaser 与 `\captionof`**：pandoc 的可选参数扫描处理不了参数内的环境——`\twocolumn[\begin{center}…\end{center}]` 里 center 永远等不到闭合，报 `expecting \end{document}`；`\captionof{figure|table}{…}` 在浮动体外则被**连参静默吞掉**（题注消失）。sanitize 已内置：`\twocolumn` 是纯版式命令，剥命令与方括号定界符保留内容（括号配平失败回退原文）；`\captionof{figure|table}{…}` 重写为 `\begin{figure|table}[H]\caption{…}\end{…}`。**逐实例扫描循环里 `re.search(doc, idx)` 的 match 坐标是绝对位置——不得再加 idx**（首轮 idx=0 碰巧正确，第二个实例起双重累加把重写落点飞到无关正文：空 caption + 任意残尾、构建直接炸）。测试必须覆盖**同文档多实例**（嵌套组/多行参数），单实例测试测不出坐标累加错误。
 - **`\multicolumn` 内层列规格含 `@` 表达式会让整表退化**：`\multicolumn{2}{@{}l}{…}` / `{r@{}}` 让 pandoc 的表格解析器失败，连正常数据行一起丢成段落（对照组：`\multicolumn{2}{l}{…}` 正常、`@{}` 在表级列规格里正常）。sanitize 已剥 multicolumn 内层的 `@{}`/`|`。**验收识别法**：页面上表格内容以「A & B」字面形式出现、或只剩表头加粗行、或整表缺失——先怀疑表格环境退化，对照源文件表格环境（longtable/multicolumn+@）定位。
